@@ -997,6 +997,15 @@ fn dataset_fixtures_match_the_service() {
     );
     keep("check", ask(None, json!({"op": "check"})));
     keep("quality", ask(None, json!({"op": "quality"})));
+    keep("associations", ask(None, json!({"op": "associations"})));
+    keep(
+        "agreement",
+        ask(
+            None,
+            json!({"op": "agreement", "first": {"author": "ann"}, "second": {"author": "bob"}}),
+        ),
+    );
+    keep("propose_alike", ask(None, json!({"op": "propose_alike"})));
     keep(
         "duplicates",
         ask(None, json!({"op": "duplicates", "near": {}})),

@@ -987,7 +987,7 @@ evidence for none of them.
 | 28 | A sample that was not reached is listed with its reason and counted. | open | |
 | 29 | Samples keep their partition in such training data, and no backend sees a locked one. | open | |
 | 30 | A model records what came before its input, and a workflow that differs says so with a stable code. | open | |
-| 31 | Each foundation has a headless test, a command with `--json` and an MCP tool, and is described in the catalog. | part | Sections 7 to 9: `ov preview --compare --up-to`, `ov compare --results`, `workbench_run`, `compare_with_before`; the result before belongs to an open document and has no command of its own. The other foundations are not begun |
+| 31 | Each foundation has a headless test, a command with `--json` and an MCP tool, and is described in the catalog. | part | Sections 7 to 9: `ov preview --compare --up-to`, `ov compare --results`, `workbench_run`, `compare_with_before`; the result before belongs to an open document and has no command of its own. Labels by likeness (section 44): `propose_alike` through `ov data do` and `data_run`, `what_looks_like_a_labelled_picture_is_proposed_its_label` in `crates/ov-cli/tests/data.rs`. The other foundations are not begun |
 | 32 | New diagnostics have stable codes listed in `docs/execution-model.md`. | part | For sections 7 to 9 |
 
 **The live graph**
@@ -1055,18 +1055,18 @@ evidence for none of them.
 
 | # | Criterion | Status | Evidence |
 | --- | --- | --- | --- |
-| 79 | The tabs are Set up, Label, Check, Train, Evaluate, and a dataset that cannot be labelled opens on Set up. | open | |
-| 80 | Set up's three steps say what is done and what is missing. | open | |
-| 81 | A key labels a picture and the next unlabelled one follows. | open | |
-| 82 | Suggestions come from the open workflow, another workflow, similar pictures and a model, each saying what it can suggest. | open | |
-| 83 | Suggestions are taken or struck one by one, and the rest is accepted by a person as one step. | open | |
-| 84 | There is no Proposals tab, and nothing it could do is missing. | open | |
-| 85 | Check fills itself, shows findings with their pictures and fixes, and lists what it did not find. | open | |
+| 79 | The tabs are Set up, Label, Check, Train, Evaluate, and a dataset that cannot be labelled opens on Set up. | part | Component tests in `src/lib/data/tabs.test.ts`; the scenario `dataset-studio.mjs` is adapted, its result in CI is not read yet |
+| 80 | Set up's three steps say what is done and what is missing. | part | Component tests in `src/lib/data/tabs.test.ts`; scenario adapted, not read yet |
+| 81 | A key labels a picture and the next unlabelled one follows. | part | Component tests in `src/lib/data/tabs.test.ts`; scenario extended, not read yet |
+| 82 | Suggestions come from the open workflow, another workflow, similar pictures and a model, each saying what it can suggest. | part | Component tests in `src/lib/data/tabs.test.ts`: the four sources, each with what it would suggest or why not. The open workflow suggests from **its saved file** and says so; its unsaved changes need sections 12 and 14. The scenario takes a workflow file |
+| 83 | Suggestions are taken or struck one by one, and the rest is accepted by a person as one step. | part | Component tests in `src/lib/data/tabs.test.ts`: by key, by button, the rest as one step and one undo; no scenario yet for the rest |
+| 84 | There is no Proposals tab, and nothing it could do is missing. | part | The tab is gone; what it did are the options O21 to O30, opened one by one in `src/lib/data/tabs.test.ts`. Scenario adapted, not read yet |
+| 85 | Check fills itself, shows findings with their pictures and fixes, and lists what it did not find. | part | Component tests in `src/lib/data/tabs.test.ts`; what fails says why and is not repeated by itself; scenario adapted, not read yet |
 | 86 | Evaluate gives a sentence, the mistakes first, and a way from each to the workflow. | open | |
 | 87 | A bound pulled in Evaluate is a hand like any other, and kept, an edit of the workflow. | open | |
 | 88 | A kept study on a frozen version is one action from Evaluate and stays apart from the open document's counts. | open | |
-| 89 | All 69 options of Appendix A are reachable and say what is set, kept by a test. | open | |
-| 90 | Samples and the annotation editor are unchanged and reachable. | open | |
+| 89 | All 69 options of Appendix A are reachable and say what is set, kept by a test. | part | O1 to O38 (Set up, Label, Check): `src/lib/data/tabs.test.ts` opens every one and checks that it says what is set; each is found in the command palette. O39 to O69 (Train, Evaluate) come with increments 6 and 9. The options are listed as data (`options.ts`); their forms are those of before, one part of a form per option, where section 48 has every form drawn from data |
+| 90 | Samples and the annotation editor are unchanged and reachable. | part | Samples and the editor are as they were, beside the tabs; the editor takes and strikes suggested shapes with A and X (section 49). Component tests in `src/lib/data/data.test.ts`; scenarios adapted, not read yet |
 
 **Whole**
 

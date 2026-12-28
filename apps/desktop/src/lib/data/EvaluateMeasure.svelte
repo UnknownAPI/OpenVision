@@ -69,7 +69,7 @@
       <div class="ov-row">
         <span>Measurement class</span>
         {#if measured.length > 0}<Select bind:value={cls} aria-label="Measurement class" data-testid="measure-class"><option value="">Select a class</option>{#each measured as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</Select>
-        {:else}<span class="text-warning">No class of this dataset stores measurements. Add one under Set up › Classes.</span>{/if}
+        {:else}<span class="text-warning">No class of this dataset stores measurements. Add one in Set up.</span>{/if}
       </div>
     {/if}
     <label class="ov-row"><span>Quantity</span><input class="ov-field max-w-48" bind:value={quantity} data-testid="measure-quantity" /></label>

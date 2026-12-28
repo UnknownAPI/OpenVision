@@ -8,19 +8,21 @@
   import Redo2 from '@lucide/svelte/icons/redo-2';
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import X from '@lucide/svelte/icons/x';
+  import { untrack } from 'svelte';
   import { Button } from '$lib/components/ui/button';
   import { fileName } from '$lib/format';
   import type { AppModel } from '$lib/state/app.svelte';
   import type { DataPlace, DataTab } from '$lib/state/data.svelte';
   import DataAnnotate from './DataAnnotate.svelte';
-  import DataAssist from './DataAssist.svelte';
+  import DataCheck from './DataCheck.svelte';
   import DataEvaluate from './DataEvaluate.svelte';
   import DataHome from './DataHome.svelte';
-  import DataQuality from './DataQuality.svelte';
+  import DataLabel from './DataLabel.svelte';
   import DataSamples from './DataSamples.svelte';
   import DataSetup from './DataSetup.svelte';
   import Journey from './Journey.svelte';
   import More from './More.svelte';
+  import { foundIn, toLookAt } from './findings';
 
   import TrainStudio from '$lib/train/TrainStudio.svelte';
 
@@ -28,20 +30,38 @@
   const data = $derived(model.data);
   const overview = $derived(data.overview);
 
+  /** The work, in its order. */
   const tabs: { id: DataTab; title: string }[] = [
+    { id: 'setup', title: 'Set up' },
+    { id: 'label', title: 'Label' },
+    { id: 'check', title: 'Check' },
+    { id: 'train', title: 'Train' },
+    { id: 'evaluate', title: 'Evaluate' },
+  ];
+  /** Looked into from everywhere: every sample as a table, and the editor. */
+  const views: { id: DataTab; title: string }[] = [
     { id: 'samples', title: 'Samples' },
     { id: 'annotate', title: 'Annotate' },
-    { id: 'assist', title: 'Proposals' },
-    { id: 'setup', title: 'Set up' },
-    { id: 'quality', title: 'Quality' },
-    { id: 'evaluate', title: 'Evaluate' },
-    { id: 'train', title: 'Train' },
   ];
+  // How much waits is counted again after a change; in full where it is shown.
+  $effect(() => {
+    void [overview?.path, overview?.revision, data.version, JSON.stringify(data.asked), data.tab === 'label'];
+    if (overview) untrack(() => void data.label.count(data.tab === 'label'));
+  });
+  const journey = (step: string) => data.journey?.steps.find((s) => s.step === step && s.standing === 'open')?.count ?? 0;
+  /** What waits in each part, and what that is. */
+  const waits = $derived<Partial<Record<DataTab, { n: number; what: string }>>>({
+    setup: { n: data.wants.length, what: 'missing before anything can be labelled' },
+    label: { n: data.label.counts.bare ?? 0, what: 'pictures without a label' },
+    check: { n: toLookAt(foundIn(data.reports, (id) => id)).length, what: 'things to look at' },
+    train: { n: journey('improve'), what: 'chosen samples to look at' },
+    evaluate: { n: journey('evaluate') > 0 ? 1 : 0, what: 'version to evaluate' },
+  });
 
   /** The part one came from, with what was looked at there. */
   function cameFrom(p: DataPlace): string {
     const about = p.tab === 'evaluate' ? (p.evaluate.part === 'search' ? p.evaluate.search : p.evaluate.study) : p.tab === 'train' ? p.train.about : p.tab === 'annotate' ? p.annotate : null;
-    return `${tabs.find((t) => t.id === p.tab)!.title}${about ? ` · ${about}` : ''}`;
+    return `${[...tabs, ...views].find((t) => t.id === p.tab)!.title}${about ? ` · ${about}` : ''}`;
   }
   function goOn(to: 'train' | 'evaluate', version: string): void {
     data.notice = null;
@@ -90,8 +110,12 @@
       </Select>
       <div class="ov-pick" role="tablist" aria-label="Dataset">
         {#each tabs as t (t.id)}
-          <button role="tab" aria-selected={data.tab === t.id} onclick={() => data.go(t.id)} data-testid="data-tab-{t.id}">{t.title}</button>
+          {@const w = waits[t.id]}
+          <button role="tab" aria-selected={data.tab === t.id} onclick={() => data.go(t.id)} title={w && w.n > 0 ? `${w.n} ${w.what}` : undefined} data-testid="data-tab-{t.id}">{t.title}{#if w && w.n > 0}<span class="ml-1 opacity-60 tabular-nums" data-testid="data-waits-{t.id}">{w.n}</span>{/if}</button>
         {/each}
+      </div>
+      <div class="flex gap-0.5" role="group" aria-label="Look into">
+        {#each views as t (t.id)}<button class="h-6.5 rounded-lg px-2 {data.tab === t.id ? 'bg-chosen font-medium' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}" aria-current={data.tab === t.id ? 'page' : undefined} onclick={() => data.go(t.id)} data-testid="data-tab-{t.id}">{t.title}</button>{/each}
       </div>
       {#if data.before && data.tab !== 'samples'}<Button variant="ghost" size="xs" title="Return to where you left it" onclick={() => data.back()} data-testid="data-back"><ArrowLeft />{cameFrom(data.before)}</Button>{/if}
       {#if !data.draft}<span class="text-muted-foreground" data-testid="data-frozen">{data.version} is frozen: looking only</span>{/if}
@@ -130,7 +154,7 @@
     >
       <label class="flex min-w-60 flex-1 items-center gap-1">Description <input class="ov-field flex-1" bind:value={message} data-testid="data-freeze-message" /></label>
       <label class="flex items-center gap-1"><input type="checkbox" bind:checked={manage} />Copy linked images into the dataset</label>
-      <label class="flex items-center gap-1"><input type="checkbox" bind:checked={allowErrors} />Freeze despite errors in the quality check</label>
+      <label class="flex items-center gap-1"><input type="checkbox" bind:checked={allowErrors} />Freeze despite errors in the rule checks</label>
       <Button size="xs" type="submit" disabled={message.trim() === ''} data-testid="data-freeze-do">Freeze</Button>
       <Button variant="ghost" size="xs" onclick={() => (data.freezing = false)}>Cancel</Button>
     </form>
@@ -156,12 +180,12 @@
   {#if !overview}
     <DataHome {data} />
   {:else}
-    <div class="min-h-0 flex-1" role="tabpanel">
+    <div class="min-h-0 flex-1" role="tabpanel" aria-label={[...tabs, ...views].find((t) => t.id === data.tab)?.title}>
       {#if data.tab === 'samples'}<DataSamples {data} />
       {:else if data.tab === 'annotate'}<DataAnnotate {data} types={model.types} />
-      {:else if data.tab === 'assist'}<DataAssist {data} types={model.types} />
       {:else if data.tab === 'setup'}<DataSetup {data} types={model.types} />
-      {:else if data.tab === 'quality'}<DataQuality {data} />
+      {:else if data.tab === 'label'}<DataLabel {data} types={model.types} />
+      {:else if data.tab === 'check'}<DataCheck {data} types={model.types} />
       {:else if data.tab === 'evaluate'}<DataEvaluate {data} types={model.types} />
       {:else}<TrainStudio {data} />{/if}
     </div>

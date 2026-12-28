@@ -204,6 +204,7 @@ await scenario(
     await there('dataset-studio');
     answer(dataset);
     await click('data-open');
+    await click('data-tab-samples');
     await has('data-total', '8 of 8');
     const tile = `[data-testid="data-sample"][data-sample="${of('nominal')}"]`;
     await page.waitFor(`document.querySelector('${tile}') !== null`, 'the samples');

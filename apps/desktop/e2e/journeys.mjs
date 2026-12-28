@@ -182,6 +182,7 @@ await scenario(
     await there('dataset-studio');
     answer(made.dataset);
     await click('data-open');
+    await click('data-tab-samples');
     await has('data-total', '6 of 6');
     await click('data-tab-evaluate');
     await click('study-e0001');

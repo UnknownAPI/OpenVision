@@ -499,7 +499,8 @@ impl Snapshot {
         Ok(report)
     }
 
-    fn label(&self, id: &SampleId) -> Result<Option<String>> {
+    /// The one confirmed label of a sample; `None` for none or several.
+    pub(crate) fn label(&self, id: &SampleId) -> Result<Option<String>> {
         let sample = self.get(id)?;
         let schema = &self.header().schema;
         let labels: BTreeSet<&String> = sample
@@ -554,13 +555,13 @@ fn doubtful(
 }
 
 /// Distances between rows.
-struct Space {
+pub(crate) struct Space {
     rows: Vec<Vec<f32>>,
     cosine: bool,
 }
 
 impl Space {
-    fn new(rows: &[Vec<f32>], distance: VectorDistance) -> Self {
+    pub(crate) fn new(rows: &[Vec<f32>], distance: VectorDistance) -> Self {
         let cosine = distance == VectorDistance::Cosine;
         let mut rows = rows.to_vec();
         if cosine {
@@ -590,9 +591,15 @@ impl Space {
 
     /// The `k` nearest others, the nearest first; of equal ones the first.
     fn nearest(&self, i: usize, k: usize) -> Vec<(f64, usize)> {
-        let mut all: Vec<(f64, usize)> = (0..self.rows.len())
-            .filter(|j| *j != i)
-            .map(|j| (self.distance(i, j), j))
+        let all: Vec<usize> = (0..self.rows.len()).collect();
+        self.nearest_of(i, &all, k)
+    }
+
+    /// The same among some of them.
+    pub(crate) fn nearest_of(&self, i: usize, among: &[usize], k: usize) -> Vec<(f64, usize)> {
+        let mut all: Vec<(f64, usize)> = (among.iter())
+            .filter(|j| **j != i)
+            .map(|j| (self.distance(i, *j), *j))
             .collect();
         let order = |a: &(f64, usize), b: &(f64, usize)| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1));
         if k < all.len() {

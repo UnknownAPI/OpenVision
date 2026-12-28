@@ -25,10 +25,10 @@
   const fixed = $derived(annotate.locked || (only?.locked ?? false));
   const overlays = $derived(new Map((annotate.shown?.drawing.annotations ?? []).map((a) => [a.id, a])));
 
-  const REVIEWS: { state: ReviewState; text: string }[] = [
-    { state: 'accepted', text: 'Accept' },
+  const REVIEWS: { state: ReviewState; text: string; key?: string }[] = [
+    { state: 'accepted', text: 'Accept', key: 'A' },
     { state: 'needs_correction', text: 'Needs correction' },
-    { state: 'rejected', text: 'Reject' },
+    { state: 'rejected', text: 'Reject', key: 'X' },
     { state: 'awaiting_review', text: 'Ask for review' },
   ];
   const KINDS: MeasurementKind[] = ['specification', 'nominal_design', 'human_estimate', 'independent_reference', 'workflow_measurement', 'synthetic'];
@@ -123,7 +123,7 @@
       {#if !annotate.locked}
         <div class="flex flex-wrap gap-1">
           {#each REVIEWS as r (r.state)}
-            <Button size="xs" variant={r.state === 'accepted' ? 'default' : 'outline'} onclick={() => review(r.state)} data-testid="review-{r.state}">{r.text}</Button>
+            <Button size="xs" variant={r.state === 'accepted' ? 'default' : 'outline'} title={r.key ? `${r.text}. A suggested shape also with the key ${r.key}` : undefined} onclick={() => review(r.state)} data-testid="review-{r.state}">{r.text}</Button>
           {/each}
         </div>
         <input class="ov-field" bind:value={note} placeholder="Review note" aria-label="Review note" data-testid="review-note" />

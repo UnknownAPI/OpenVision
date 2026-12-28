@@ -38,6 +38,8 @@ export function field(value: FieldValue | undefined): string {
 export const words = (code: string) => code.replaceAll('_', ' ').replaceAll('-', ' ');
 /** The same where it stands on its own. */
 export const titled = (code: string) => words(code).replace(/^./, (c) => c.toUpperCase());
+/** A likeness, a score or a share from 0 to 1, in whole percent. */
+export const sure = (share: number) => `${Math.round(100 * share)} %`;
 export const percent = (part: number, all: number) => (all > 0 ? `${number((100 * part) / all, 3)} %` : '—');
 
 /** What the metrics one asks for are called; a study names the others itself. */

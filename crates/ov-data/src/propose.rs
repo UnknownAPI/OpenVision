@@ -101,7 +101,7 @@ pub struct Proposal {
 }
 
 impl Proposal {
-    fn problem(&mut self, sample: &SampleId, code: &str, message: &str) {
+    pub(crate) fn problem(&mut self, sample: &SampleId, code: &str, message: &str) {
         *self.problem_counts.entry(code.to_owned()).or_default() += 1;
         if self.problems.len() < LISTED {
             self.problems.push(SampleProblem {
@@ -112,7 +112,7 @@ impl Proposal {
         }
     }
 
-    fn finish(mut self, what: &str, edits: Vec<DataEdit>) -> Self {
+    pub(crate) fn finish(mut self, what: &str, edits: Vec<DataEdit>) -> Self {
         self.edit = (!edits.is_empty()).then(|| DataEdit::Batch {
             summary: what.to_owned(),
             edits,
@@ -183,7 +183,7 @@ pub struct Suggestion {
 }
 
 /// Whether nobody has looked at it: the only thing a run may replace.
-fn untouched(a: &Annotation) -> bool {
+pub(crate) fn untouched(a: &Annotation) -> bool {
     a.source.proposes()
         && a.state == ReviewState::Proposed
         && a.revision == 1
@@ -230,7 +230,7 @@ impl PreparedWorkflow {
 }
 
 impl Snapshot {
-    fn locked(&self, sample: &Sample) -> bool {
+    pub(crate) fn locked(&self, sample: &Sample) -> bool {
         sample
             .partition
             .as_deref()

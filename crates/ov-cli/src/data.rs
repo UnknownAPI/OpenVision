@@ -1057,7 +1057,7 @@ fn is_yes(op: &str, answer: &Value) -> bool {
     match op {
         "check" | "leakage" => none("errors"),
         "verify" => none("problem_count"),
-        "propose" | "propagate" => {
+        "propose" | "propagate" | "propose_alike" => {
             let problems = answer["proposal"]["problem_counts"].as_object();
             problems.is_none_or(Map::is_empty)
         }

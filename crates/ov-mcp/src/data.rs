@@ -71,7 +71,7 @@ pub(crate) fn tools() -> Vec<ToolSpec> {
             "Run a workflow on samples",
             Permission::Run,
             true,
-            "Carries out an operation that runs a workflow and stores nothing: `propose` without `apply`, `propagate`, `assist`, `explore` with a workflow.",
+            "Carries out an operation that runs a workflow and stores nothing: `propose` without `apply`, `propagate` and `propose_alike` (the label of the labelled samples that look most alike) likewise, `assist`, `explore` with a workflow.",
             asked.clone(),
         ),
         ToolSpec {
@@ -81,7 +81,7 @@ pub(crate) fn tools() -> Vec<ToolSpec> {
                 "Change a dataset or run a study",
                 Permission::Write,
                 false,
-                "Carries out an operation that writes: `create`, `import`, `edit` (one change or a `batch`, with `expected_revision`), `undo`, `redo`, `split`, `freeze`, `propose` with `apply`, `export`, `prepare_training`, `create_study`, `run_study`, `choose_threshold`, `report` with `to`. It is recorded as an agent's: what you annotate is a proposal until a person accepts it; locked partitions and annotations stay as they are.",
+                "Carries out an operation that writes: `create`, `import`, `edit` (one change or a `batch`, with `expected_revision`), `undo`, `redo`, `split`, `freeze`, `propose`, `propagate` and `propose_alike` with `apply`, `export`, `prepare_training`, `create_study`, `run_study`, `choose_threshold`, `report` with `to`. It is recorded as an agent's: what you annotate is a proposal until a person accepts it; locked partitions and annotations stay as they are.",
                 asked,
             )
         },

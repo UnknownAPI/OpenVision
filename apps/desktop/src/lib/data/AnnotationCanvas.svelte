@@ -721,6 +721,8 @@
     else if (plain && k === 'b') annotate.tool = 'brush';
     else if (plain && k === 'e') annotate.tool = 'eraser';
     else if (plain && k === 'g' && annotate.only) annotate.tool = 'fill';
+    // Suggested shapes are taken and struck with the keys of Label.
+    else if (plain && (k === 'a' || k === 'x') && tool === 'select' && annotate.undecided.length > 0 && (annotate.selected.length === 0 || annotate.selected.every((id) => annotate.undecided.includes(id)))) void annotate.decide(k === 'a' ? 'accepted' : 'rejected');
     else if (plain && k === 'a' && annotate.points) annotate.tool = 'assist';
     else if (plain && k === 'r') {
       const types = annotate.typesOf(annotate.definition);

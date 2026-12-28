@@ -25,12 +25,19 @@ export class WorkflowChoice {
 
   async load(path: string): Promise<void> {
     const face = await this.#data.answer({ op: 'workflow', path });
-    if (!face) return;
+    if (face) this.adopt(path, face);
+  }
+  /** One that was read already, with what its outputs become. */
+  adopt(path: string, face: WorkflowInterface, becomes: Record<string, Target> = {}): void {
     this.path = path;
     this.face = face;
-    this.inputs = Object.fromEntries(face.inputs.flatMap((i) => (i.usual ? [[i.id, i.usual]] : [])));
+    this.inputs = this.usual;
     this.variables = {};
-    this.becomes = {};
+    this.becomes = becomes;
+  }
+  /** What the inputs get when nobody says anything else. */
+  get usual(): Record<string, InputSource> {
+    return Object.fromEntries((this.face?.inputs ?? []).flatMap((i) => (i.usual ? [[i.id, i.usual]] : [])));
   }
   async pick(): Promise<void> {
     const path = await this.#data.app.backend.pickResourcePath(['.ovflow.json']);

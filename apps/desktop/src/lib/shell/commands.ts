@@ -2,6 +2,7 @@
 // everything (`CommandPalette`) read it here. A contribution registers its own
 // in the same registry and is then in all three.
 import { tick } from 'svelte';
+import { GROUPS, OPTIONS } from '$lib/data/options';
 import { commands, type Command } from '$lib/extensibility/registry';
 import { leaveAll, placeOf } from './places';
 import { carry } from '$lib/graph/carry.svelte';
@@ -159,6 +160,20 @@ const builtin: Command[] = [
   { id: 'go.calibrate', name: 'Calibration', group: 'Go', also: 'studio camera', keys: ['Alt+3'], anywhere: true, ready: (b) => !b.studio.open || b.learn.center, run: (b) => (leaveAll(b), b.studio.enter()) },
 ];
 for (const command of builtin) commands.register(command.id, command);
+// Every option of the Dataset Studio is found by its name and by what it is about.
+for (const o of OPTIONS)
+  commands.register(`dataset.option.${o.id}`, {
+    id: `dataset.option.${o.id}`,
+    name: o.name,
+    group: GROUPS[o.group].title,
+    also: `dataset option ${o.also}`,
+    anywhere: true,
+    ready: (b) => b.data.overview !== null,
+    run: (b) => {
+      if (!b.data.open) (leaveAll(b), void b.data.enter());
+      b.data.shows(o.id);
+    },
+  });
 
 /** The subjects of the panel are commands too, the first nine with a key. */
 function views(): Command[] {

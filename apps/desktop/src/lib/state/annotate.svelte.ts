@@ -413,6 +413,23 @@ export class AnnotateModel {
     const apart = from.sample === this.id ? APART : 0;
     await this.#data.edit({ edit: 'copy', sample: from.sample, annotations: from.annotations, to: this.id, offset: [apart, apart] });
   }
+  /** The shapes that are suggested and nobody decided on, in their order. */
+  get undecided(): string[] {
+    return (this.sample?.annotations ?? []).filter((a) => a.geometry && a.state === 'proposed').map((a) => a.id);
+  }
+  /**
+   * Takes or strikes what is selected, if it is suggested, and goes to the next
+   * one that is; where nothing is selected, the first press shows which.
+   */
+  async decide(state: 'accepted' | 'rejected'): Promise<void> {
+    const open = this.undecided;
+    if (this.selected.length === 0) return this.select(open.slice(0, 1));
+    if (!this.selected.every((id) => open.includes(id))) return;
+    const at = open.indexOf(this.selected.at(-1)!);
+    const next = [...open.slice(at + 1), ...open.slice(0, at)].find((id) => !this.selected.includes(id));
+    await this.review(state);
+    if (next !== undefined && this.undecided.includes(next)) this.select([next]);
+  }
   async review(state: ReviewState, note = ''): Promise<void> {
     if (this.id === null || this.selected.length === 0) return;
     await this.#data.edit({ edit: 'review', sample: this.id, annotations: this.selected, state, ...(note.trim() === '' ? {} : { note: note.trim() }) });

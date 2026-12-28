@@ -33,6 +33,22 @@ done, open, optional or waits for another, how many samples are meant, and the f
 finds them. It is counted from the dataset each time and kept nowhere. Leakage is only looked
 for in checksums and groups there; how alike pictures are is compared under *Partitions*.
 
+**The tabs follow the work**: *Set up*, *Label*, *Check*, *Train*, *Evaluate*, each with how much
+waits there. Beside them stand *Samples*, every sample as a table or grid, and *Annotate*, the
+editor for shapes; both can be reached from everywhere. A dataset without a picture or without a
+class opens on *Set up*, any other on *Label*.
+
+- **Set up** has three steps, each done or saying what is missing: the pictures, what a part can
+  be, and what is kept for the test.
+- **Label** shows the pictures and one of them large. The keys 1 to 9 say what it is, 0 takes the
+  label off, and the next picture without a label comes by itself. R marks one to be looked at
+  again, E opens the editor.
+- **Check** is a report that fills itself ([below](#check)).
+
+What is needed less often is folded under what it belongs to: a line for each option says what is
+set, one at a time opens in place, Escape closes it. An option that is not as it started has a
+mark, and a press on the mark takes it back. The command palette finds every option by its name.
+
 The window opens a dataset again with the filter, the order and the sample one was at. That
 is kept on this computer, not in the dataset.
 
@@ -150,17 +166,27 @@ acquisition, and the sample or annotation it is of; the service looks that up ag
 what a person may `assume`; nothing is written until then. The proposal keeps where it is from,
 how it was moved and what was assumed.
 
-## Proposals
+## Suggestions
 
-The *Proposals* page is built as *Samples*: the filter of the samples above
-(what the proposals are for), the ways to propose at the left (with a workflow,
-from a sample, many reviewed at once; each says what is set), what a preview
-found in the middle, and the settings of the way chosen at the side.
+*Suggest labels* in *Label* offers what can suggest something, each with what it would suggest and
+for how many pictures, or why it cannot:
 
-Any workflow can propose. Rules say what becomes of its outputs: annotations
-of a class, the class they name, or a metadata value. *Preview proposals* stores
-nothing. Stored proposals name the workflow with its checksum, the models and
-the score, and are no ground truth before a person accepted them.
+| Source | What it suggests |
+| --- | --- |
+| The open workflow | what its outputs say; it runs **the file as it was last saved**, changes that are not saved are not in it |
+| Another workflow | the same, from a file |
+| Look-alikes | for pictures without a label, the one most of the labelled pictures that look most like them have (`propose_alike`) |
+| A model trained here | what its workflow says |
+
+What a source found is counted first and stored only on a second press. A suggested label is drawn
+dashed, with how sure its source is and who suggested it. A takes it, X strikes it, and the rest is accepted as one
+step that one undo takes back. Suggested shapes are reviewed in the editor, with the same keys. In
+the file format and for programs a suggestion is a *proposal*; it is no ground truth before a person
+accepted it.
+
+Rules say what becomes of the outputs of a workflow: annotations of a class, the class they name, or
+a metadata value. When there is only one way to read them it is taken, else the window asks. Stored
+proposals name the workflow with its checksum, the models and the score.
 
 - **Many at once:** accept, reject or put up for review by class, source and
   score. It is one step of undo.
@@ -210,12 +236,16 @@ samples and every use for training or tuning. Its uses are on record.
 pictures that look alike on both sides of a border, and says **what it did not
 look at**. Finding nothing proves nothing.
 
-## Quality
+## Check
 
-Built as *Samples* too: the filter above says what is analysed, the analyses
-are listed at the left with what each found (or that it was not run, or is out
-of date), the middle shows what the chosen one found, and its settings stand
-at the side.
+*Check* looks through the whole dataset by itself when it is opened and after a change, as a task
+that can be stopped, and changes nothing. What there is to look at comes first, the gravest at the
+top, each with its pictures and a way to where it is put right. What was looked for and not found
+is one folded line, and what could not be looked at says what it needs: agreement needs two
+annotators. A check that took long is not repeated by itself after a change; it says that it is out
+of date. A check that failed says why and is made again on *Look again*. Every check has its
+settings and its full answer among the options, where it can also be limited to what the filter
+finds.
 
 - **Checks** of every annotation and value, which can be switched off or
   weighted by rule.

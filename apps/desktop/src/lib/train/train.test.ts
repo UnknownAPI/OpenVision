@@ -52,12 +52,12 @@ describe('a training that goes on', () => {
 
 describe('where the work stands', () => {
   it('says what waits next, and leads to the samples meant', async () => {
-    await waitFor(() => expect(text('journey-next')).toBe('Next: Annotate 6 samples'));
+    await waitFor(() => expect(text('journey-next')).toBe('Next: Label 6 samples'));
     await click('data-journey');
     expect(at('journey-train').dataset.standing).toBe('done');
     expect(text('journey-improve')).toBe('Look at 3 chosen samples');
     await click('journey-annotate');
-    await waitFor(() => expect(model.data.tab).toBe('annotate'));
+    await waitFor(() => expect(model.data.tab).toBe('label'));
     expect(model.data.conditions).toEqual([{ is: 'any', of: [{ is: 'status', status: 'unannotated' }] }]);
     await click('journey-freeze');
     expect(at('data-freeze-message')).toBeTruthy();

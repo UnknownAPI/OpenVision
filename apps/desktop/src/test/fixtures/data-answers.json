@@ -1,4 +1,82 @@
 {
+  "agreement": {
+    "disagreement_count": 0,
+    "disagreements": [],
+    "labels": {
+      "confusion": {},
+      "kappa": {
+        "chance_agreement": {
+          "undefined": "no-items"
+        },
+        "kappa": {
+          "undefined": "no-items"
+        },
+        "observed_agreement": {
+          "denominator": 0,
+          "metric": {
+            "undefined": "no-items"
+          },
+          "numerator": 0
+        }
+      },
+      "samples": 0
+    },
+    "landmarks": {},
+    "measurements": {},
+    "minimum_overlap": 0.5,
+    "objects": {
+      "both": 0,
+      "classes": {
+        "chance_agreement": {
+          "undefined": "no-items"
+        },
+        "kappa": {
+          "undefined": "no-items"
+        },
+        "observed_agreement": {
+          "denominator": 0,
+          "metric": {
+            "undefined": "no-items"
+          },
+          "numerator": 0
+        }
+      },
+      "confusion": {},
+      "only_first": 0,
+      "only_second": 0,
+      "overlap": {
+        "count": 0,
+        "lower_quartile": {
+          "undefined": "no-items"
+        },
+        "maximum": {
+          "undefined": "no-items"
+        },
+        "mean": {
+          "undefined": "no-items"
+        },
+        "median": {
+          "undefined": "no-items"
+        },
+        "minimum": {
+          "undefined": "no-items"
+        },
+        "percentile_95": {
+          "undefined": "no-items"
+        },
+        "standard_deviation": {
+          "undefined": "too-few-values"
+        },
+        "upper_quartile": {
+          "undefined": "no-items"
+        }
+      }
+    },
+    "only_first": 0,
+    "only_second": 0,
+    "problems": [],
+    "samples": 0
+  },
   "analyze_measurements": {
     "conditions": {},
     "contributed": {},
@@ -462,6 +540,277 @@
     ],
     "duration_ms": 2,
     "problems": []
+  },
+  "associations": {
+    "associations": [
+      {
+        "cliffs_delta": {
+          "value": -1.0
+        },
+        "count": 6,
+        "effect": {
+          "value": 0.938078
+        },
+        "measure": "eta_squared",
+        "missing": 0,
+        "numeric": true,
+        "p_value": {
+          "value": 0.00146864
+        },
+        "predicted": null,
+        "variable": {
+          "annotated": false,
+          "id": "image:contrast",
+          "name": "Contrast"
+        }
+      },
+      {
+        "cliffs_delta": {
+          "value": -1.0
+        },
+        "count": 6,
+        "effect": {
+          "value": 0.926572
+        },
+        "measure": "eta_squared",
+        "missing": 0,
+        "numeric": true,
+        "p_value": {
+          "value": 0.00207353
+        },
+        "predicted": null,
+        "variable": {
+          "annotated": false,
+          "id": "image:sharpness",
+          "name": "Sharpness"
+        }
+      },
+      {
+        "cliffs_delta": {
+          "value": -1.0
+        },
+        "count": 6,
+        "effect": {
+          "value": 0.735298
+        },
+        "measure": "eta_squared",
+        "missing": 0,
+        "numeric": true,
+        "p_value": {
+          "value": 0.0290144
+        },
+        "predicted": null,
+        "variable": {
+          "annotated": false,
+          "id": "image:brightness",
+          "name": "Brightness"
+        }
+      },
+      {
+        "cliffs_delta": {
+          "value": 0.5
+        },
+        "count": 6,
+        "effect": {
+          "value": 0.171429
+        },
+        "measure": "eta_squared",
+        "missing": 0,
+        "numeric": true,
+        "p_value": {
+          "value": 0.41443
+        },
+        "predicted": null,
+        "variable": {
+          "annotated": false,
+          "id": "image:border",
+          "name": "Background brightness"
+        }
+      },
+      {
+        "cliffs_delta": {
+          "value": 0.0
+        },
+        "count": 6,
+        "effect": {
+          "value": 0.018968
+        },
+        "measure": "eta_squared",
+        "missing": 0,
+        "numeric": true,
+        "p_value": {
+          "value": 0.79472
+        },
+        "predicted": null,
+        "variable": {
+          "annotated": false,
+          "id": "image:balance_y",
+          "name": "Brightness balance, vertical"
+        }
+      },
+      {
+        "cliffs_delta": {
+          "value": -0.25
+        },
+        "count": 6,
+        "effect": {
+          "value": 9.15813e-9
+        },
+        "measure": "eta_squared",
+        "missing": 0,
+        "numeric": true,
+        "p_value": {
+          "value": 0.999856
+        },
+        "predicted": null,
+        "variable": {
+          "annotated": false,
+          "id": "image:balance_x",
+          "name": "Brightness balance, horizontal"
+        }
+      },
+      {
+        "cliffs_delta": null,
+        "count": 6,
+        "effect": {
+          "value": 0.0
+        },
+        "measure": "cramers_v",
+        "missing": 0,
+        "numeric": false,
+        "p_value": {
+          "value": 1.0
+        },
+        "predicted": null,
+        "variable": {
+          "annotated": false,
+          "id": "partition",
+          "name": "Partition"
+        }
+      },
+      {
+        "cliffs_delta": null,
+        "count": 3,
+        "effect": {
+          "undefined": "degenerate-table"
+        },
+        "measure": "cramers_v",
+        "missing": 3,
+        "numeric": false,
+        "p_value": {
+          "undefined": "degenerate-table"
+        },
+        "predicted": null,
+        "variable": {
+          "annotated": false,
+          "id": "field:camera",
+          "name": "Camera"
+        }
+      },
+      {
+        "cliffs_delta": {
+          "undefined": "no-items"
+        },
+        "count": 4,
+        "effect": {
+          "value": 0.0
+        },
+        "measure": "eta_squared",
+        "missing": 2,
+        "numeric": true,
+        "p_value": {
+          "undefined": "too-few-values"
+        },
+        "predicted": null,
+        "variable": {
+          "annotated": false,
+          "id": "image:foreground",
+          "name": "Foreground share"
+        }
+      },
+      {
+        "cliffs_delta": {
+          "undefined": "no-items"
+        },
+        "count": 4,
+        "effect": {
+          "value": 0.0
+        },
+        "measure": "eta_squared",
+        "missing": 2,
+        "numeric": true,
+        "p_value": {
+          "undefined": "too-few-values"
+        },
+        "predicted": null,
+        "variable": {
+          "annotated": false,
+          "id": "image:foreground_x",
+          "name": "Foreground position x"
+        }
+      },
+      {
+        "cliffs_delta": {
+          "undefined": "no-items"
+        },
+        "count": 4,
+        "effect": {
+          "value": 0.0
+        },
+        "measure": "eta_squared",
+        "missing": 2,
+        "numeric": true,
+        "p_value": {
+          "undefined": "too-few-values"
+        },
+        "predicted": null,
+        "variable": {
+          "annotated": false,
+          "id": "image:foreground_y",
+          "name": "Foreground position y"
+        }
+      },
+      {
+        "cliffs_delta": {
+          "undefined": "no-items"
+        },
+        "count": 1,
+        "effect": {
+          "undefined": "zero-variance"
+        },
+        "measure": "eta_squared",
+        "missing": 5,
+        "numeric": true,
+        "p_value": {
+          "undefined": "too-few-values"
+        },
+        "predicted": null,
+        "variable": {
+          "annotated": false,
+          "id": "image:foreground_angle",
+          "name": "Foreground orientation"
+        }
+      }
+    ],
+    "classes": {
+      "accept": 2,
+      "reject": 4
+    },
+    "findings": [],
+    "notes": [
+      "Associations are not causes: what goes together with a label may have made it, follow from it, or come with it because of how the data was collected.",
+      "too few samples of the rarest value for 5 folds: how well it could be told is not estimated"
+    ],
+    "request": {
+      "factors": [],
+      "folds": 5,
+      "query": {},
+      "resamples": 1000,
+      "seed": 0,
+      "target": "acceptance"
+    },
+    "together": null,
+    "undecided": 0
   },
   "check": {
     "annotations": 13,
@@ -3855,6 +4204,22 @@
       "samples": 6,
       "values": 0,
       "with_proposals": 4
+    }
+  },
+  "propose_alike": {
+    "applied": null,
+    "proposal": {
+      "annotated": 3,
+      "annotations": 0,
+      "edit": null,
+      "left_out": 0,
+      "locked": 3,
+      "problem_counts": {},
+      "problems": [],
+      "replaced": 0,
+      "samples": 0,
+      "values": 0,
+      "with_proposals": 0
     }
   },
   "quality": {

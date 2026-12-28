@@ -34,7 +34,10 @@ import type { Sort } from '$lib/bindings/data/Sort';
 import { toBackendError, type BackendError } from '$lib/backend/api';
 import type { Ask, DataApi, Loose, Op, TrainAsk, TrainOp, OptimizeAsk, OptimizeOp } from '$lib/backend/data';
 import { AnnotateModel } from './annotate.svelte';
-import { between, list, orNull, oneOf, Shelf, soon, text } from '$lib/shell/kept';
+import { LabelModel } from './label.svelte';
+import { StudioForms } from './studio-forms.svelte';
+import { optionOf } from '$lib/data/options';
+import { between, list, orNull, Shelf, soon, text } from '$lib/shell/kept';
 import type { Journey } from '$lib/bindings/training/Journey';
 import type { AppModel } from './app.svelte';
 import { EvaluateModel, type EvaluatePlace } from './evaluate.svelte';
@@ -45,6 +48,8 @@ import { WorkflowChoice } from './workflow-choice.svelte';
 interface Report<T> {
   found: T;
   of: number;
+  /** What it was asked of, where that is more than the revision. */
+  what?: string;
 }
 export interface Reports {
   check: Report<CheckReport>;
@@ -58,7 +63,6 @@ export interface Reports {
   compare: Report<Comparison>;
   proposal: Report<{ proposal: Proposal; stored: boolean; again: () => Promise<void> }>;
 }
-export type SetupPart = 'import' | 'classes' | 'fields' | 'partitions' | 'versions' | 'export';
 /** Where one is in the studio: enough to stand there again, and nothing of what was made. */
 export interface DataPlace {
   path: string;
@@ -70,13 +74,15 @@ export interface DataPlace {
   groupBy: string | null;
   inGroup: GroupCount | null;
   top: number;
-  setup: SetupPart;
-  quality: string;
+  /** The option that is open. */
+  option: string | null;
+  label: string | null;
   annotate: string | null;
   evaluate: EvaluatePlace;
   train: TrainPlace;
 }
-export type DataTab = 'samples' | 'annotate' | 'setup' | 'assist' | 'quality' | 'evaluate' | 'train';
+/** The first five are the work, in its order; samples and the editor are looked into from everywhere. */
+export type DataTab = 'setup' | 'label' | 'check' | 'train' | 'evaluate' | 'samples' | 'annotate';
 
 const PAGE = 100;
 /** Pages of rows kept; the rest is asked for again when scrolled to. */
@@ -95,13 +101,13 @@ const AUTHOR = 'openvision.datasets.author';
 const condition = (v: unknown): v is Condition => typeof v === 'object' && v !== null && 'is' in v;
 const sorted = (v: unknown): v is Sort => typeof v === 'object' && v !== null && 'by' in v;
 /** Where one worked in a dataset, by its folder; what is wrong in it is refused by the service. */
-interface Worked extends Pick<DataPlace, 'conditions' | 'search' | 'sort' | 'groupBy' | 'setup' | 'quality' | 'annotate'> {
+interface Worked extends Pick<DataPlace, 'conditions' | 'search' | 'sort' | 'groupBy' | 'option' | 'annotate'> {
   table: boolean;
   size: number;
 }
 const places = new Shelf<Worked>(
   'openvision.datasets.places',
-  1,
+  2,
   {
     conditions: list(condition, 50),
     search: text(500),
@@ -109,11 +115,10 @@ const places = new Shelf<Worked>(
     groupBy: orNull(text(200)),
     table: (v: unknown): v is boolean => typeof v === 'boolean',
     size: between(40, 1000),
-    setup: oneOf('import', 'classes', 'fields', 'partitions', 'versions', 'export'),
-    quality: text(50),
+    option: orNull(text(50)),
     annotate: orNull(text(50)),
   },
-  { conditions: [], search: '', sort: [], groupBy: null, table: false, size: 140, setup: 'import', quality: 'check', annotate: null },
+  { conditions: [], search: '', sort: [], groupBy: null, table: false, size: 140, option: null, annotate: null },
   30,
 );
 
@@ -145,6 +150,9 @@ export class DataModel {
     return this.#at();
   }
   readonly annotate: AnnotateModel;
+  readonly label: LabelModel;
+  /** What is filled in under Set up, Label and Check for this dataset. */
+  forms = $state.raw() as StudioForms;
   readonly evaluate: EvaluateModel;
   readonly optimize: OptimizeModel;
   readonly train: TrainModel;
@@ -154,17 +162,23 @@ export class DataModel {
   /** Whether the studio takes the window in place of the graph. */
   open = $state(false);
   tab = $state<DataTab>('samples');
-  /** The part of “Set up” that is shown, and whether a version is being made: what is missing elsewhere leads there. */
-  setup = $state<SetupPart>('import');
+  /** The option that is open in its place: what is missing elsewhere leads there. */
+  option = $state<string | null>(null);
+  /** The groups of options that are unfolded. */
+  unfolded = $state.raw<readonly string[]>([]);
+  /** Whether a version is being made. */
   freezing = $state(false);
   /** The class that is looked at under “Set up”; it stays while one looks at its samples. */
   classShown = $state<string | null>(null);
+  /** How many samples have each class; null while it is not known. */
+  used = $state.raw<Record<string, number> | null>(null);
+  /** The option that was just led to: it comes into sight and has the focus. */
+  reveal = $state<string | null>(null);
   /**
    * What was found out about this dataset, by what asked for it: it stays
    * while one looks at the samples behind it. `of` is the revision it is of.
    */
   reports = $state.raw<Partial<Reports>>({});
-  qualityPart = $state('check');
   /** Where one was before something shown led elsewhere: the way back. */
   before = $state.raw<DataPlace | null>(null);
   /** What is done of the work on this dataset, and what waits. */
@@ -209,6 +223,11 @@ export class DataModel {
   /** Everything that must hold for a sample to be found. */
   readonly asked = $derived<Condition[]>(this.search.trim() === '' ? this.conditions : [...this.conditions, { is: 'text', contains: this.search.trim() }]);
   readonly query = $derived<Query>(all(this.asked));
+  /** What is missing before anything can be labelled. */
+  readonly wants = $derived.by<('pictures' | 'classes')[]>(() => {
+    if (!this.overview) return [];
+    return [...(this.overview.samples === 0 ? (['pictures'] as const) : []), ...(this.overview.header.schema.classes.some((c) => !c.retired) ? [] : (['classes'] as const))];
+  });
   readonly classes = $derived<ReadonlyMap<string, ClassDefinition>>(new Map((this.overview?.header.schema.classes ?? []).map((c) => [c.id, c])));
 
   #turn: Promise<unknown> = Promise.resolve();
@@ -223,6 +242,8 @@ export class DataModel {
   constructor(at: () => AppModel) {
     this.#at = at;
     this.annotate = new AnnotateModel(this);
+    this.label = new LabelModel(this);
+    this.forms = new StudioForms(this);
     this.evaluate = new EvaluateModel(this);
     this.optimize = new OptimizeModel(this);
     this.train = new TrainModel(this);
@@ -367,15 +388,16 @@ export class DataModel {
     this.path = overview.path;
     this.overview = overview;
     if (!other) return;
-    // It begins with the samples, filtered and sorted as they were.
+    // It begins where the work begins, filtered and sorted as it was.
     const was = places.get(overview.path);
-    this.tab = 'samples';
+    this.tab = this.wants.length > 0 ? 'setup' : 'label';
     this.notice = null;
     this.version = null;
     this.before = null;
     this.journey = null;
     this.made = null;
     this.classShown = null;
+    this.used = null;
     this.freezing = false;
     this.reports = {};
     this.conditions = was?.conditions ?? [];
@@ -383,8 +405,10 @@ export class DataModel {
     this.look.top = 0;
     this.look.table = was?.table ?? this.look.table;
     this.look.size = was?.size ?? this.look.size;
-    this.setup = was?.setup ?? 'import';
-    this.qualityPart = was?.quality ?? 'check';
+    this.option = was?.option ?? null;
+    this.forms = new StudioForms(this);
+    this.proposing.forget();
+    this.label.reset();
     this.sort = was?.sort ?? [];
     this.groupBy = was?.groupBy ?? null;
     this.inGroup = null;
@@ -447,7 +471,7 @@ export class DataModel {
     const { conditions, search, sort, groupBy } = this.before ?? this;
     places.put(this.path, {
       ...{ conditions: JSON.stringify(conditions).length > MOST_KEPT ? [] : conditions, search, sort, groupBy },
-      ...{ table: this.look.table, size: this.look.size, setup: this.setup, quality: this.qualityPart, annotate: this.annotate.id ?? this.annotate.last },
+      ...{ table: this.look.table, size: this.look.size, option: this.option, annotate: this.annotate.id ?? this.annotate.last },
     });
   }
   touched(): void {
@@ -478,8 +502,8 @@ export class DataModel {
       groupBy: this.groupBy,
       inGroup: this.inGroup,
       top: this.look.top,
-      setup: this.setup,
-      quality: this.qualityPart,
+      option: this.option,
+      label: this.label.id,
       annotate: this.annotate.id,
       evaluate: this.evaluate.place(),
       train: this.train.place(),
@@ -497,8 +521,8 @@ export class DataModel {
     this.sort = place.sort;
     this.groupBy = place.groupBy;
     this.inGroup = place.inGroup;
-    this.setup = place.setup;
-    this.qualityPart = place.quality;
+    this.option = place.option;
+    if (place.label !== null) this.label.at(place.label);
     if (other) this.clearSelection();
     if (version) await this.show(place.version);
     else if (other && !(await this.guard(() => this.reload()))) return;
@@ -512,9 +536,16 @@ export class DataModel {
   go(tab: DataTab): void {
     if (tab === this.tab) return;
     this.app.bench.way.leaving();
-    if (tab !== 'samples' && tab !== 'annotate') this.before = null;
+    if (tab !== 'samples' && tab !== 'annotate' && tab !== 'label') this.before = null;
     this.tab = tab;
     void this.survey();
+  }
+  /** Opens an option in its place, on the part it belongs to. */
+  shows(option: string): void {
+    const tab = optionOf(option)?.tab;
+    if (tab) this.go(tab);
+    this.option = option;
+    this.reveal = option;
   }
   /** Led elsewhere by what is shown here; `back` comes back. */
   #led(): DataPlace | null {
@@ -626,19 +657,19 @@ export class DataModel {
     this.clearSelection();
     await this.guard(() => this.reload());
   }
-  report<K extends keyof Reports>(which: K, found: Reports[K]['found'] | null): void {
-    if (found !== null) this.reports = { ...this.reports, [which]: { found, of: this.overview?.revision ?? 0 } };
+  report<K extends keyof Reports>(which: K, found: Reports[K]['found'] | null, what?: string): void {
+    if (found !== null) this.reports = { ...this.reports, [which]: { found, of: this.overview?.revision ?? 0, ...(what === undefined ? {} : { what }) } };
   }
   /** Shows the samples something was said about. What was shown before is kept: `back`. */
   lead(samples: string[]): Promise<void> {
     return this.leadTo([{ is: 'listed', samples }]);
   }
   /** The same of every sample that fulfils something. */
-  async leadTo(conditions: Condition[]): Promise<void> {
+  async leadTo(conditions: Condition[], tab: 'samples' | 'label' = 'samples'): Promise<void> {
     const before = this.#led();
     this.search = '';
     this.groupBy = null;
-    this.tab = 'samples';
+    this.tab = tab;
     await this.filter(conditions);
     this.before = before;
   }
@@ -849,6 +880,12 @@ export class DataModel {
     return known;
   }
 
+  /** One picture large, for whoever looks at it; it is not kept here. */
+  async picture(sample: string, side: number): Promise<string | null> {
+    if (this.path === null) return null;
+    const png = await this.api.thumbnail(this.path, this.version, sample, side).catch(() => null);
+    return png === null ? null : URL.createObjectURL(new Blob([png], { type: 'image/png' }));
+  }
   /**
    * An object URL of a sample's small picture; a few are made at a time.
    * What is looked at now comes before what was asked for earlier, and what

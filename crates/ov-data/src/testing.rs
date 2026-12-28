@@ -130,11 +130,23 @@ pub fn create(root: &Path) -> Dataset {
 
 /// Adds samples with a 100 × 80 image each, without an import.
 pub fn add(dataset: &mut Dataset, count: u32) -> Vec<SampleId> {
+    let shades: Vec<u8> = (0..count).map(|i| i as u8).collect();
+    add_shades(dataset, &shades)
+}
+
+/// A dataset with one picture per shade.
+pub fn shades(root: &Path, shades: &[u8]) -> Dataset {
+    let mut dataset = create(root);
+    add_shades(&mut dataset, shades);
+    dataset
+}
+
+fn add_shades(dataset: &mut Dataset, shades: &[u8]) -> Vec<SampleId> {
     let mut tx = dataset.begin(&me());
     let store = dataset.draft().reader().objects().clone();
-    let ids = (0..count)
-        .map(|i| {
-            let bytes = png(100, 80, i as u8);
+    let ids = (shades.iter().enumerate())
+        .map(|(i, shade)| {
+            let bytes = png(100, 80, *shade);
             let sha256 = digest(&bytes);
             store.write(&sha256, "png", &bytes).unwrap();
             tx.add(Sample {

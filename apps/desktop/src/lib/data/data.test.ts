@@ -5,6 +5,7 @@ import { FakeBackend } from '../../test/fake-backend';
 import { AppModel } from '$lib/state/app.svelte';
 import { actualTransform } from '../../test/pointing';
 import DatasetStudio from './DatasetStudio.svelte';
+import { optionOf } from './options';
 
 let backend: FakeBackend;
 let model: AppModel;
@@ -26,13 +27,22 @@ const choose = (id: string, value: string) => fireEvent.change(at(id), { target:
 const type = (id: string, value: string) => fireEvent.input(at(id), { target: { value } });
 const edits = () => backend.data.callsTo('edit').map((r) => (r as { edit: Record<string, unknown> }).edit);
 const last = <T>(list: T[]): T | undefined => list[list.length - 1];
+/** What was asked for to be shown; what only counts asks for one sample. */
+const shown = () => backend.data.callsTo('page').filter((r) => (r as { limit: number }).limit > 1);
+/** Opens an option in its place, as a person does. */
+async function option(id: string): Promise<void> {
+  const { group, tab } = optionOf(id)!;
+  await click(`data-tab-${tab}`);
+  if (at(`options-${group}`).getAttribute('aria-expanded') === 'false') await click(`options-${group}`);
+  await fireEvent.click(at(`option-${id}`).querySelector('button')!);
+}
 
 /** The studio with the dataset of the fixtures. */
-async function opened(tab: string | null = null): Promise<void> {
+async function opened(tab = 'samples'): Promise<void> {
   await model.data.enter();
   await model.data.openAt('C:/sets/plates');
   render(DatasetStudio, { model });
-  if (tab) await click(`data-tab-${tab}`);
+  await click(`data-tab-${tab}`);
 }
 
 describe('opening', () => {
@@ -54,12 +64,13 @@ describe('opening', () => {
     expect(at('data-create')).toBeTruthy();
   });
 
-  it('begins with the samples, whatever was shown of the dataset before', async () => {
+  it('begins with labelling, whatever was shown of the dataset before', async () => {
     await opened('annotate');
     await click('data-close');
     expect(at('data-create')).toBeTruthy();
     await model.data.openAt('C:/sets/plates');
-    await waitFor(() => expect(text('data-total')).toBe('6 of 6 samples'));
+    await waitFor(() => expect(at('data-tab-label').getAttribute('aria-selected')).toBe('true'));
+    expect(text('data-total')).toBe('6 of 6 samples');
   });
 });
 
@@ -95,7 +106,7 @@ describe('samples', () => {
     await type('data-filter-from', '0.5');
     await click('data-filter-add');
     await waitFor(() => expect(text('data-condition')).toContain('Dirt, score 0.5 to …'));
-    expect(last(backend.data.callsTo('page'))).toMatchObject({ query: { condition: { is: 'annotations', filter: { class: 'dirt', minimum_score: 0.5 } } } });
+    expect(last(shown())).toMatchObject({ query: { condition: { is: 'annotations', filter: { class: 'dirt', minimum_score: 0.5 } } } });
     // What is shown is what it answered, not a guess of the page.
     expect(screen.getAllByTestId('data-sample')).toHaveLength(6);
   });
@@ -145,7 +156,7 @@ describe('samples', () => {
     await opened();
     await type('data-search', 'plate');
     await type('data-search', 'plate_1');
-    await waitFor(() => expect(last(backend.data.callsTo('page'))).toMatchObject({ query: { condition: { is: 'text', contains: 'plate_1' } } }));
+    await waitFor(() => expect(last(shown())).toMatchObject({ query: { condition: { is: 'text', contains: 'plate_1' } } }));
     expect(backend.data.callsTo('page').filter((r) => JSON.stringify(r).includes('"plate"'))).toEqual([]);
     await click('data-select-all');
     await choose('data-bulk-label', 'bad');
@@ -157,7 +168,7 @@ describe('samples', () => {
     await click('data-table');
     for (const sort of [[{ by: 'field:exposure', descending: false }], [{ by: 'field:exposure', descending: true }], []]) {
       await click('data-column-field:exposure');
-      await waitFor(() => expect(last(backend.data.callsTo('page'))).toMatchObject({ sort }));
+      await waitFor(() => expect(last(shown())).toMatchObject({ sort }));
     }
   });
 
@@ -165,7 +176,7 @@ describe('samples', () => {
     await opened();
     model.data.look.size = 200;
     await fireEvent.scroll(at('data-samples'), { target: { scrollTop: 120 } });
-    await click('data-tab-quality');
+    await click('data-tab-check');
     await click('data-tab-samples');
     expect(at('data-samples').scrollTop).toBe(120);
     expect(model.data.look.size).toBe(200);
@@ -759,8 +770,7 @@ describe('classes, partitions and files', () => {
   it('shows what an import would do before it does it', async () => {
     await opened('setup');
     await click('import-folder');
-    await waitFor(() => expect(at('import-do')).toHaveProperty('disabled', true));
-    await click('import-preview');
+    // Chosen, it is looked at without another press.
     await waitFor(() => expect(text('import-report')).toContain('Preview: 6 samples'));
     expect(backend.data.callsTo('import')).toEqual([]);
     await click('import-do');
@@ -771,8 +781,8 @@ describe('classes, partitions and files', () => {
   it('imports only what was shown: a changed setting asks to look again', async () => {
     await opened('setup');
     await click('import-folder');
-    await click('import-preview');
     await waitFor(() => expect(at('import-do')).toHaveProperty('disabled', false));
+    await option('import-assign');
     await fireEvent.click(at('import-confirmed'));
     await waitFor(() => expect(at('import-do')).toHaveProperty('disabled', true));
     expect(text('import-report')).toContain('Settings have changed');
@@ -782,7 +792,6 @@ describe('classes, partitions and files', () => {
 
   it('keeps the identifier of a class that is renamed', async () => {
     await opened('setup');
-    await click('setup-classes');
     await click('class-row-dirt');
     await choose('class-name', 'Contamination');
     await waitFor(() => expect(edits()).toHaveLength(1));
@@ -795,15 +804,20 @@ describe('classes, partitions and files', () => {
 
   it('asks a class only for what its type has, and writes what is structured as data', async () => {
     await opened('setup');
-    await click('setup-classes');
     const label = model.data.overview!.header.schema.classes.find((c) => c.role === 'label')!;
     await click(`class-row-${label.id}`);
-    expect(screen.queryByRole('group', { name: 'Geometry' })).toBeNull();
-    expect(screen.queryByTestId('class-landmarks')).toBeNull();
     expect(at('class-acceptance')).toBeTruthy();
+    await option('class-kind');
+    expect(screen.queryByRole('group', { name: 'Geometry' })).toBeNull();
+    await option('class-landmarks');
+    expect(screen.queryByTestId('class-landmarks')).toBeNull();
     await click('class-row-dirt');
     expect(screen.queryByTestId('class-acceptance')).toBeNull();
+    await option('class-kind');
+    expect(screen.getByRole('group', { name: 'Geometry' })).toBeTruthy();
+    await option('class-landmarks');
     expect(at('class-landmarks')).toBeTruthy();
+    await option('class-extra');
     // An attribute that is one of several values.
     await type('attribute-new', 'Severity');
     await choose('attribute-kind', 'choice');
@@ -813,7 +827,7 @@ describe('classes, partitions and files', () => {
     await click('attribute-add');
     await waitFor(() => expect(edits()).toHaveLength(1));
     expect(schemaOf(0).find((c) => c.id === 'dirt')!.attributes?.at(-1)).toEqual({ id: 'severity', name: 'Severity', kind: 'choice', allowed: ['light', 'heavy'] });
-    // A rule says itself in the heading of the folded part.
+    await option('class-rules');
     const least = screen.getByRole('spinbutton', { name: 'Count per sample, minimum' });
     await fireEvent.input(least, { target: { value: '2' } });
     await fireEvent.blur(least);
@@ -823,8 +837,8 @@ describe('classes, partitions and files', () => {
 
   it('asks what becomes of the annotations of a class that is deleted', async () => {
     await opened('setup');
-    await click('setup-classes');
     await click('class-row-dirt');
+    await option('class-end');
     await click('class-remove');
     await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(edits()).toHaveLength(0);
@@ -839,7 +853,7 @@ describe('classes, partitions and files', () => {
 
   it('locks and unlocks only with a reason', async () => {
     await opened('setup');
-    await click('setup-partitions');
+    await option('partitions');
     expect(at('partition-test').dataset.locked).toBe('true');
     await click('partition-lock-test');
     expect(at('partition-lock-do')).toHaveProperty('disabled', true);
@@ -850,14 +864,14 @@ describe('classes, partitions and files', () => {
 
   it('says what was not looked at for leakage', async () => {
     await opened('setup');
-    await click('setup-partitions');
+    await option('leakage');
     await click('leakage-do');
     await waitFor(() => expect(text('leakage-not')).toContain('do not say which part they show'));
   });
 
   it('offers training data only of a frozen version', async () => {
     await opened('setup');
-    await click('setup-export');
+    await option('export-training');
     expect(at('training-needs-version')).toBeTruthy();
     expect(at('training-do')).toHaveProperty('disabled', true);
   });
@@ -869,7 +883,7 @@ describe('a sample to compare with', () => {
     const field = at('beside-id') as HTMLInputElement;
     field.value = 'plate_1';
     await fireEvent.input(field);
-    await waitFor(() => expect(last(backend.data.callsTo('page'))).toMatchObject({ query: { condition: { is: 'text', contains: 'plate_1' } } }));
+    await waitFor(() => expect(last(shown())).toMatchObject({ query: { condition: { is: 'text', contains: 'plate_1' } } }));
     const option = await screen.findByRole('option', { name: /plate_1/ });
     await fireEvent.click(option);
     await waitFor(() => expect(model.data.annotate.beside?.id).toBe(field.value));
@@ -880,13 +894,16 @@ describe('a sample to compare with', () => {
 
 describe('proposals', () => {
   it('are tried before they are stored', async () => {
-    await opened('assist');
+    await opened('label');
     backend.resourcePath = 'C:/sets/find.ovflow.json';
+    await option('suggest-workflow');
     await click('workflow-pick');
     await waitFor(() => expect(text('workflow-name')).toBe('Finder'));
     expect(at('propose-try')).toHaveProperty('disabled', true);
+    await option('suggest-outputs');
     await fireEvent.change(screen.getByLabelText('Target of blobs'), { target: { value: 'annotations' } });
     await click('propose-try');
+    await option('suggest-preview');
     await waitFor(() => expect(text('proposal-counts')).toContain('5 annotations on 4 of 6 samples'));
     expect(backend.data.callsTo('propose')[0]).toMatchObject({ apply: false, workflow: { path: 'C:/sets/find.ovflow.json', setup: { inputs: { image: { from: 'image' } } } } });
     await click('propose-store');
@@ -894,75 +911,18 @@ describe('proposals', () => {
   });
 });
 
-describe('proposals and quality are built as the samples are', () => {
-  it('has the filter above, the ways at the left, what was found in the middle and the settings at the side', async () => {
-    await opened('assist');
-    expect(within(at('assist-filter')).getByTestId('data-filter')).toBeTruthy();
-    expect(text('assist-scope')).toContain('6 samples');
-    expect(text('assist-empty')).toContain('not ground truth');
-    expect(text('assist-way-generate')).toContain('No workflow');
-    // One way at a time: its settings at the side.
-    expect(at('assist-generate')).toBeTruthy();
-    expect(screen.queryByTestId('review-many')).toBeNull();
-    await click('assist-way-review');
-    expect(at('review-many')).toBeTruthy();
-    expect(screen.queryByTestId('assist-generate')).toBeNull();
-    expect(at('assist-way-review').getAttribute('aria-current')).toBe('true');
-    // The filter of the samples is the filter of the proposals.
-    await type('data-search', 'plate');
-    await waitFor(() => expect(model.data.search).toBe('plate'));
-
-    // A preview stands in the middle, with what to do with it.
-    await click('assist-way-generate');
-    backend.resourcePath = 'C:/sets/find.ovflow.json';
-    await click('workflow-pick');
-    await waitFor(() => expect(text('assist-way-generate')).toContain('Finder'));
-    await fireEvent.change(screen.getByLabelText('Target of blobs'), { target: { value: 'annotations' } });
-    await click('propose-try');
-    await waitFor(() => expect(within(at('assist-found-list')).getByTestId('proposal-counts')).toBeTruthy());
-    expect(screen.queryByTestId('assist-empty')).toBeNull();
-    expect(within(at('assist-found-list')).getByTestId('propose-store')).toBeTruthy();
-  });
-
-  it('lists each analysis with what it found, and keeps its settings at the side', async () => {
-    await opened('quality');
-    expect(within(at('quality-filter')).getByTestId('data-filter')).toBeTruthy();
-    expect(text('quality-status-check')).toBe('Not run');
-    expect(text('quality-empty')).toContain('Not run yet');
-    // The checks need no settings: nothing at the side.
-    expect(screen.queryByTestId('quality-settings')).toBeNull();
-    await click('quality-run');
-    await waitFor(() => expect(text('check-counts')).toContain('of 6 samples'));
-    expect(text('quality-status-check')).not.toBe('Not run');
-    expect(screen.queryByTestId('quality-empty')).toBeNull();
-    await click('quality-agreement');
-    expect(within(at('quality-settings')).getByTestId('agreement-first')).toBeTruthy();
-    expect(at('quality-run')).toHaveProperty('disabled', true);
-    await type('agreement-first', 'ann');
-    await type('agreement-second', 'bob');
-    expect(at('quality-run')).toHaveProperty('disabled', false);
-    // The checks found before are still listed with what they found.
-    expect(text('quality-status-check')).not.toBe('Not run');
-  });
-});
-
-describe('quality', () => {
-  it('shows what checks find, or that they find nothing', async () => {
-    await opened('quality');
-    await click('quality-run');
-    await waitFor(() => expect(text('check-counts')).toContain('of 6 samples'));
-    await click('quality-duplicates');
-    await click('quality-run');
-    await waitFor(() => expect(backend.data.callsTo('duplicates')[0]).toMatchObject({ near: {} }));
-  });
-});
-
 describe('from what was found to its samples', () => {
   it('and back: the report is there, and what was filtered', async () => {
-    await opened('quality');
+    await opened('check');
     const filtered = [{ is: 'partition', partition: 'test' }] as never;
     await model.data.filter(filtered);
-    await click('quality-run');
+    await waitFor(() => expect(text('check-health')).toContain('look'));
+    // The whole dataset, whatever is filtered, unless a person wants that.
+    expect(backend.data.callsTo('check').at(-1)).toMatchObject({ query: {} });
+    await option('check-scope');
+    await click('check-scope-filter');
+    await waitFor(() => expect(backend.data.callsTo('check').at(-1)).toMatchObject({ query: { condition: { is: 'partition', partition: 'test' } } }));
+    await option('check-check');
     await waitFor(() => expect(at('check-counts')).toBeTruthy());
     await model.data.lead(['s000001']);
     await waitFor(() => expect(at('data-total')).toBeTruthy());
@@ -981,9 +941,12 @@ describe('from what was found to its samples', () => {
     await model.data.order([{ by: 'name' }]);
     model.data.close();
     await model.data.openAt('C:/sets/plates');
-    expect([model.data.conditions, model.data.sort, model.data.tab]).toEqual([filtered, [{ by: 'name' }], 'samples']);
+    expect([model.data.conditions, model.data.sort, model.data.tab]).toEqual([filtered, [{ by: 'name' }], 'label']);
     model.data.close();
-    backend.data.failures.set('page', { kind: 'unknown-partition', message: 'there is no “test”' });
+    const ask = backend.data.ask.bind(backend.data);
+    vi.spyOn(backend.data, 'ask').mockImplementation((path, version, request, by, ...rest) =>
+      request.op === 'page' && JSON.stringify(request).includes('"test"') ? Promise.reject({ kind: 'unknown-partition', message: 'there is no “test”' }) : ask(path, version, request, by, ...(rest as [])),
+    );
     await model.data.openAt('C:/sets/plates');
     expect([model.data.conditions, model.data.sort, model.data.error]).toEqual([[], [], null]);
     // Another dataset has nothing of it.
@@ -992,7 +955,6 @@ describe('from what was found to its samples', () => {
 
   it('a class is still the one looked at after its samples were', async () => {
     await opened('setup');
-    await click('setup-classes');
     const id = model.data.overview!.header.schema.classes[0]!.id;
     await click(`class-row-${id}`);
     await click('class-samples');
@@ -1034,7 +996,7 @@ describe('where nothing is yet', () => {
     without((o) => (o.samples = 0));
     await opened('annotate');
     await click('annotate-none-next');
-    expect(at('setup-import').getAttribute('aria-current')).toBe('true');
+    expect(at('step-pictures').dataset.done).toBe('false');
   });
 });
 

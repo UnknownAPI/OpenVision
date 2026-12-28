@@ -1,9 +1,6 @@
 <script lang="ts">
-  // One class of the annotation schema. What every class has comes first; what
-  // only its annotation type has follows; rules and additional data are folded,
-  // and say in their heading what is set. A class without a position is never
-  // asked about geometry.
-  import Images from '@lucide/svelte/icons/images';
+  // One class of the annotation schema, a part of it at a time. A class without
+  // a position is never asked about geometry.
   import Plus from '@lucide/svelte/icons/plus';
   import X from '@lucide/svelte/icons/x';
   import type { ClassDefinition } from '$lib/bindings/data/ClassDefinition';
@@ -15,21 +12,22 @@
   import { ColorPicker } from '$lib/components/ui/color';
   import { NumberField } from '$lib/components/ui/number';
   import { Select } from '$lib/components/ui/select';
-  import { below, OUTCOMES, ROLES, roleName, rules } from './classes';
+  import { below, OUTCOMES, ROLES, roleName } from './classes';
   import FieldList from './FieldList.svelte';
-  import More from './More.svelte';
   import { identifier } from './show';
 
+  export type ClassPart = 'kind' | 'meaning' | 'landmarks' | 'extra' | 'rules' | 'end';
   let {
+    part,
     cls,
     classes,
     forms,
     used,
     disabled,
     onchange,
-    onshow,
     ondelete,
   }: {
+    part: ClassPart;
     cls: ClassDefinition;
     classes: readonly ClassDefinition[];
     /** Geometry that can be drawn or painted. */
@@ -38,7 +36,6 @@
     used: number | null;
     disabled: boolean;
     onchange: (next: ClassDefinition) => unknown;
-    onshow: () => void;
     ondelete: () => void;
   } = $props();
 
@@ -54,7 +51,6 @@
   }
   const placed = $derived(cls.role !== 'label');
   const under = $derived(below(classes, cls.id));
-  const extras = $derived([cls.measurement ? 'ground truth measurement' : '', cls.text ? 'transcription' : '', cls.attributes?.length ? `${cls.attributes.length} ${cls.attributes.length === 1 ? 'attribute' : 'attributes'}` : ''].filter(Boolean).join(', '));
 
   const points = $derived(cls.skeleton?.points ?? []);
   const edges = $derived(cls.skeleton?.edges ?? []);
@@ -79,21 +75,8 @@
   </div>
 {/snippet}
 
-<div class="flex max-w-2xl min-w-0 flex-col gap-4" data-testid="class-form">
-  <header class="flex items-center gap-2">
-    <ColorPicker class="size-7" {disabled} value={cls.color ?? null} onchange={(color) => change({ color })} used={classes.flatMap((c) => (c.color && c.id !== cls.id ? [{ color: c.color, name: c.name }] : []))} label="Colour of {cls.name}" testid="class-color" />
-    <input class="ov-field h-7! min-w-0 flex-1 text-sm! font-semibold" {disabled} value={cls.name} onchange={(e) => change({ name: e.currentTarget.value.trim() || cls.name })} aria-label="Name" data-testid="class-name" />
-    <Button size="xs" variant="outline" title={used === 0 ? 'No annotation uses this class' : 'Show the samples with annotations of this class'} onclick={onshow} data-testid="class-samples"><Images />{used === null ? 'Samples' : used === 1 ? '1 sample' : `${used} samples`}</Button>
-    {#if !disabled}
-      <More testid="class-more" label="Deprecate or delete this class">
-        <button onclick={() => change({ retired: !cls.retired })} data-testid="class-deprecate">{cls.retired ? 'Reinstate class' : 'Deprecate class'}<small class="block text-muted-foreground">{cls.retired ? 'Offer it again for new annotations' : 'Keep its annotations; do not offer it for new ones'}</small></button>
-        <button class="text-destructive" onclick={ondelete} data-testid="class-remove">Delete class…</button>
-      </More>
-    {/if}
-  </header>
-  {#if cls.retired}<p class="rounded-lg bg-field px-3 py-2"><strong class="font-semibold">Deprecated.</strong> Existing annotations stay valid. The class is not offered for new ones.</p>{/if}
-
-  <section class="flex flex-col gap-1">
+<div class="flex max-w-2xl min-w-0 flex-col gap-1" data-testid="class-form" data-part={part}>
+  {#if part === 'kind'}
     <div class="ov-row">
       <span>Annotation type</span>
       {#if used === 0 && !disabled}
@@ -101,6 +84,28 @@
           {#each ROLES as r (r.role)}<option value={r.role} title={r.about}>{r.name}</option>{/each}
         </Select>
       {:else}<span title="The type can be changed while no annotation uses the class">{roleName(cls.role)}</span>{/if}
+    </div>
+    {#if placed}
+      <div class="ov-row items-start!">
+        <span class="pt-1">Geometry</span>
+        <div>
+          <div class="flex flex-wrap gap-1" role="group" aria-label="Geometry">
+            {#each forms as t (t.id)}
+              {@const on = cls.types?.includes(t.id) ?? false}
+              <button type="button" class="ov-chip" {disabled} aria-pressed={on} title={t.description} onclick={() => change({ types: on ? cls.types!.filter((i) => i !== t.id) : [...(cls.types ?? []), t.id] })} data-testid="class-type-{t.id}">{t.display_name}</button>
+            {/each}
+          </div>
+          {#if !cls.types?.length}<p class="pt-1 text-muted-foreground">Any geometry is allowed. Select one or more to restrict it.</p>{/if}
+        </div>
+      </div>
+    {/if}
+  {:else if part === 'meaning'}
+    <div class="ov-row">
+      <span>Name and colour</span>
+      <span class="flex items-center gap-1.5">
+        <ColorPicker class="size-6.5" {disabled} value={cls.color ?? null} onchange={(color) => change({ color })} used={classes.flatMap((c) => (c.color && c.id !== cls.id ? [{ color: c.color, name: c.name }] : []))} label="Colour of {cls.name}" testid="class-color" />
+        <input class="ov-field min-w-0 flex-1" {disabled} value={cls.name} onchange={(e) => change({ name: e.currentTarget.value.trim() || cls.name })} aria-label="Name" data-testid="class-name" />
+      </span>
     </div>
     <label class="ov-row items-start!"><span class="pt-1">Description</span><textarea class="ov-field h-14" {disabled} value={cls.description ?? ''} placeholder="When does this class apply, and when does it not?" onchange={(e) => change({ description: e.currentTarget.value.trim() })}></textarea></label>
     {#if classes.length > 1}
@@ -120,26 +125,11 @@
           {#each OUTCOMES as o (o.outcome)}<option value={o.outcome} title={o.about}>{o.name}</option>{/each}
         </Select>
       </label>
-    {:else}
-      <div class="ov-row items-start!">
-        <span class="pt-1">Geometry</span>
-        <div>
-          <div class="flex flex-wrap gap-1" role="group" aria-label="Geometry">
-            {#each forms as t (t.id)}
-              {@const on = cls.types?.includes(t.id) ?? false}
-              <button type="button" class="ov-chip" {disabled} aria-pressed={on} title={t.description} onclick={() => change({ types: on ? cls.types!.filter((i) => i !== t.id) : [...(cls.types ?? []), t.id] })} data-testid="class-type-{t.id}">{t.display_name}</button>
-            {/each}
-          </div>
-          {#if !cls.types?.length}<p class="pt-1 text-muted-foreground">Any geometry is allowed. Select one or more to restrict it.</p>{/if}
-        </div>
-      </div>
     {/if}
-  </section>
-
-  {#if cls.role === 'object' || points.length > 0}
-    <details class="ov-part" open={points.length > 0}>
-      <summary class="flex items-center gap-2"><span class="font-semibold">Landmarks</span><span class="ml-auto truncate text-muted-foreground">{points.length > 0 ? points.map((p) => p.name).join(', ') : 'None'}</span></summary>
-      <div class="flex flex-col gap-3 pt-3" data-testid="class-landmarks">
+    <p class="ov-text pt-1 text-2xs text-muted-foreground">Identifier <code>{cls.id}</code>. Annotations and models refer to it; it does not change with the name.</p>
+  {:else if part === 'landmarks'}
+    {#if cls.role === 'object' || points.length > 0}
+      <div class="flex flex-col gap-3" data-testid="class-landmarks">
         <p class="text-muted-foreground">Named points set on every instance, for example the corners of a connector.</p>
         {#if points.length > 0}
           <ul class="flex flex-wrap gap-1.5">
@@ -187,12 +177,9 @@
           </div>
         {/if}
       </div>
-    </details>
-  {/if}
-
-  <details class="ov-part" open={extras !== ''}>
-    <summary class="flex items-center gap-2"><span class="font-semibold">Additional data</span><span class="ml-auto truncate text-muted-foreground">{extras || 'None'}</span></summary>
-    <div class="flex flex-col gap-3 pt-3">
+    {:else}<p class="text-muted-foreground">Only a class for objects has landmarks. {cls.name} is of the type {roleName(cls.role)}.</p>{/if}
+  {:else if part === 'extra'}
+    <div class="flex flex-col gap-3">
       <label class="flex items-center gap-2.5"
         ><input type="checkbox" class="ov-toggle" {disabled} checked={cls.measurement ?? false} onchange={(e) => change({ measurement: e.currentTarget.checked })} data-testid="class-measurement" /><span
           >Ground truth measurement<span class="block text-muted-foreground">Annotations hold the true value of a dimension, to evaluate measurements against.</span></span
@@ -210,11 +197,8 @@
         <FieldList what="attribute" testid="attribute" {disabled} fields={cls.attributes ?? []} onchange={(attributes: MetadataField[]) => change({ attributes })} />
       </div>
     </div>
-  </details>
-
-  <details class="ov-part" open={rules(cls) !== ''}>
-    <summary class="flex items-center gap-2"><span class="font-semibold">Validation rules</span><span class="ml-auto truncate text-muted-foreground" data-testid="class-rules-set">{rules(cls) || 'None'}</span></summary>
-    <div class="flex flex-col gap-1 pt-3" data-testid="class-rules">
+  {:else if part === 'rules'}
+    <div class="flex flex-col gap-1" data-testid="class-rules">
       <p class="pb-1 text-muted-foreground">The quality check reports samples that break a rule. It changes and rejects nothing.</p>
       {@render pair('Count per sample', 'minimum_count', 'maximum_count', true, '')}
       {#if placed}
@@ -225,7 +209,13 @@
         </div>
       {/if}
     </div>
-  </details>
-
-  <p class="ov-text text-2xs text-muted-foreground">Identifier <code>{cls.id}</code>. Annotations and models refer to it; it does not change with the name.</p>
+  {:else}
+    <p class="text-muted-foreground" data-testid="class-used">{used === null ? '' : used === 0 ? 'No annotation uses it.' : `${used} ${used === 1 ? 'sample has' : 'samples have'} annotations of it.`} {cls.retired ? 'It is deprecated: existing annotations stay valid, and it is not offered for new ones.' : ''}</p>
+    {#if !disabled}
+      <div class="flex flex-wrap gap-2 pt-1">
+        <Button size="xs" variant="outline" title={cls.retired ? 'Offer it again for new annotations' : 'Keep its annotations; do not offer it for new ones'} onclick={() => change({ retired: !cls.retired })} data-testid="class-deprecate">{cls.retired ? 'Reinstate class' : 'Deprecate class'}</Button>
+        <Button size="xs" variant="outline" class="text-destructive" onclick={ondelete} data-testid="class-remove">Delete class…</Button>
+      </div>
+    {/if}
+  {/if}
 </div>

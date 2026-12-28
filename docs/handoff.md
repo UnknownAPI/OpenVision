@@ -3,9 +3,9 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-22 (M9.25 accepted by the owner; milestone 9.4 begun on `claude/m9.4-live-workflow-and-dataset`).
+Last updated: 2026-12-28 (milestone 9.4: Set up, Label and Check of the Dataset Studio in the application).
 
-## M9.4 now (2026-12-22, begun)
+## M9.4 now (2026-12-28)
 
 - **Branch** `claude/m9.4-live-workflow-and-dataset`, from `main` at `c24572c`. Status per criterion:
   [roadmap](roadmap.md#milestone-94--live-workflow-and-integrated-dataset). Order of work: section 54
@@ -18,9 +18,15 @@ Last updated: 2026-12-22 (M9.25 accepted by the owner; milestone 9.4 begun on `c
   and after its last change; the result before that change, kept for one step and bounded; a preview
   up to chosen nodes. What differs: [experiments.md](experiments.md#what-differs). The window uses none
   of it yet, and what comparing costs beside the hand is not measured.
-- **Next**: increment 1 of section 54 in the window (the Dataset Studio's Set up, Label and Check, with
-  every option of Appendix A for these tabs); beside it ADR a (the lane beside the hand), which
-  sections 10 to 12 wait for.
+- **Increment 1, in the window**: the tabs are Set up, Label, Check, Train, Evaluate; Samples and
+  Annotate stand beside them; Proposals and Quality are gone. What each can do is
+  [dataset-studio.md](dataset-studio.md). The 38 options O1 to O38 are listed in
+  `src/lib/data/options.ts`; `tabs.test.ts` opens every one. New in the service: `propose_alike`.
+  Not there yet: suggestions from unsaved changes of the open workflow (it runs the saved file and
+  says so); Train and Evaluate are as they were. Looked at in a page with stand-in answers, not in
+  the application by a person. The desktop scenarios are adapted; read their result in CI.
+- **Next**: increment 2 of section 54 (what differs, and the result before, in the window); beside it
+  ADR a (the lane beside the hand), which sections 10 to 12 wait for.
 - **Restriction**: the desktop application is not driven on the development machine; its scenarios
   run in CI only.
 
