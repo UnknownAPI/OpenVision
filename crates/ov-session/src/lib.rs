@@ -102,11 +102,11 @@ pub use rename::{RenamePlan, Renaming};
 pub use session::{
     Catalog, CatalogCapability, CatalogFunction, CatalogNode, CatalogOperation,
     CatalogResourceFormat, DiskStatus, DocumentState, ErrorView, ExpressionAnswer, ExpressionCheck,
-    ExpressionProblem, ExpressionTarget, ItemImage, ItemPlacement, LayoutUpdate, MAX_BEFORE_BYTES,
-    OutputView, PauseView, PausedGraph, PausedVariable, PlacementCandidate, PlacementRef,
-    PortDirection, PortRef, ResourcePinState, ResourceReference, ResourceUse, ResultBefore, RunJob,
-    RunOutcome, RunProgressView, RunRequest, RunView, Session, SessionError, UNDO_LIMIT, WatchView,
-    place_overlays,
+    ExpressionProblem, ExpressionTarget, ItemImage, ItemPlacement, LastChange, LastChangeJob,
+    LayoutUpdate, MAX_BEFORE_BYTES, OutputView, PauseView, PausedGraph, PausedVariable,
+    PlacementCandidate, PlacementRef, PortDirection, PortRef, ResourcePinState, ResourceReference,
+    ResourceUse, ResultBefore, RunJob, RunOutcome, RunProgressView, RunRequest, RunView, Session,
+    SessionError, UNDO_LIMIT, WatchView, place_overlays,
 };
 pub use spatial::{
     CalibrationQuery, CalibrationStatus, ImageRelation, LengthUnit, MappingKind, MappingUse,

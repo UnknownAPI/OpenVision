@@ -143,7 +143,9 @@ change results (an edit, an undo, a redo) for one step, up to 512 MB:
 `Session::result_before` shows it and `Session::difference_from_before` compares the last run with it;
 neither runs anything. There is none if the document had not run as it was then
 (`no-result-before`), and a run with other inputs releases it. An agent asks with
-`compare_with_before` ([mcp.md](mcp.md)). The window does not show it yet.
+`compare_with_before` ([mcp.md](mcp.md)); the window uses `Session::begin_last_change`, which compares
+off the session's lock and gives nothing when a run or another change overtook it
+([desktop.md](desktop.md#what-a-change-did)).
 
 ## Interfaces
 

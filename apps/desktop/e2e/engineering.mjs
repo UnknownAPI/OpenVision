@@ -120,9 +120,35 @@ await scenario(
     check((await result('count')) === String(above(200)), 'kept, it is the workflow’s result');
     const changed = await reuseOf();
     check(['tone', 'mask', 'count'].every((n) => changed[n] === 'used again'), `what was computed while trying is not computed a second time: ${JSON.stringify(changed)}`);
+
+    console.log('what the change did, and how it was before');
+    const numbers = async (id) => (await page.evaluate(`${q(`node-${id}`)}.innerText`)).replace(/[^\d→]/g, '');
+    const mark = (id) => page.evaluate(`${q(`node-${id}`)}.dataset.result`);
+    const both = `${above(120)}→${above(200)}`;
+    await until('the marks of the change', async () => (await mark('count')) === 'changed');
+    check((await numbers('count')).includes(both), `the node shows both values: ${both}`);
+    check((await mark('load')) === 'none' && (await mark('tone')) === 'none', 'what is the same is marked by nothing');
+    check((await text('line-state')) === 'Changed' && (await text('line-what')).includes('120 → 200'), `the line below says it: ${await text('line-what')}`);
+    const ran = await page.evaluate(`${q('status-bar')}.innerText`);
+    await page.holdKey('b', { code: 'KeyB', keyCode: 66 }, async () => {
+      await until('the results before', async () => (await text('line-state')) === 'Before');
+      const held = await numbers('count');
+      check(held.includes(String(above(120))) && !held.includes('→'), `while B is held the graph shows ${above(120)}`);
+      await shot('182-before');
+    });
+    await until('the results of now', async () => (await numbers('count')).includes(both));
+    check((await page.evaluate(`${q('status-bar')}.innerText`)) === ran, 'nothing ran for it');
+    await click('lower-toggle');
+    await there('what-changed');
+    check((await text('output-change-count')).replace(/[^\d→]/g, '').includes(both), 'pressed, the line lists the outputs with both values');
+    await shot('182-what-changed');
+    await click('change-put-away');
+    await until('the marks to go', async () => (await mark('count')) === 'none');
+    await gone('what-changed');
     await page.click('[aria-label="Undo"]');
     await page.waitFor(`document.querySelector('[aria-label="Undo"]').disabled`, 'one step to undo all of it');
     check(true, 'many values tried are one change');
+    check((await mark('count')) === 'waiting' && (await mark('load')) === 'none', 'after it, what the change reaches waits for a run, and nothing else');
 
     console.log('a number is pulled, and what it does is seen meanwhile');
     await runIt();

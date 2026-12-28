@@ -322,6 +322,18 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     await send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
   }
 
+  /** Holds a key down while `whileHeld` looks at the page; it repeats once, as a held key does. */
+  async function holdKey(name, { code = name, keyCode }, whileHeld) {
+    const base = { key: name, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode, modifiers: 0 };
+    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...base });
+    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', autoRepeat: true, ...base });
+    try {
+      return await whileHeld();
+    } finally {
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+    }
+  }
+
   /** Replaces the content of a text field and commits it with Enter. */
   async function fill(selector, value) {
     await click(selector);

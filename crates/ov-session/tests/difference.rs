@@ -11,8 +11,9 @@ use common::*;
 use ov_core::{CancellationToken, Literal};
 use ov_engine::{RecordingPolicy, SkipReason};
 use ov_session::{
-    EditCommand, ErrorView, Experiment, NodeDifference, NodeState, PixelDifference, PortDifference,
-    PreviewLevel, PreviewRequest, RunDifference, RunRequest, Sameness, Session, SessionError, Side,
+    EditCommand, ErrorView, Experiment, LayoutUpdate, NodeDifference, NodeState, PixelDifference,
+    PortDifference, PreviewLevel, PreviewRequest, RunDifference, RunRequest, Sameness, Session,
+    SessionError, Side,
 };
 use serde_json::json;
 
@@ -313,6 +314,101 @@ fn the_result_before_a_change_is_kept_for_one_step() {
         project.session.image(handle).is_err(),
         "its pictures are released"
     );
+}
+
+#[test]
+fn the_last_change_is_told_with_both_results() {
+    let mut project = Project::new("difference-last-change");
+    assert!(project.session.begin_last_change().is_none());
+    project.session.run().unwrap();
+    assert!(project.session.begin_last_change().is_none(), "no change");
+
+    let brighter = |level| set("threshold", "threshold", json!(level));
+    project.session.apply(brighter(200)).unwrap();
+    assert!(project.session.begin_last_change().is_none(), "not run yet");
+    project.session.run().unwrap();
+    project.ran();
+    let change = project.session.begin_last_change().unwrap();
+    let change = change.compare().unwrap();
+    assert_eq!(change.revision, project.session.revision());
+    let [what] = change.changes.as_slice() else {
+        panic!("{:?}", change.changes);
+    };
+    assert_eq!(what.id, "threshold");
+    assert_eq!(what.port, Some(port("threshold")));
+    assert_eq!(what.after, Some(json!({ "const": 200 })));
+    assert_eq!(differing(&change.difference), ["bright", "half"]);
+    let shown = &change.before.run.node_outputs[&node("threshold")][0];
+    let shown = shown.image.as_ref().unwrap().handle;
+    assert!(project.session.image(shown).is_ok());
+    assert_eq!(project.ran(), 0, "asking runs nothing");
+
+    // What cannot change a result is not the last change.
+    project
+        .session
+        .apply(EditCommand::SetMetadata {
+            name: "Another name".into(),
+            description: String::new(),
+        })
+        .unwrap();
+    let change = project.session.begin_last_change().unwrap();
+    assert_eq!(change.compare().unwrap().changes.len(), 1);
+
+    // Overtaken by a run, a change or another document, it says nothing.
+    let late = project.session.begin_last_change().unwrap();
+    project.session.run().unwrap();
+    assert!(late.compare().is_none());
+    let late = project.session.begin_last_change().unwrap();
+    project.session.undo().unwrap();
+    project.session.undo().unwrap();
+    assert!(late.compare().is_none());
+    project.session.run().unwrap();
+    let late = project.session.begin_last_change().unwrap();
+    project.session.new_document();
+    assert!(late.compare().is_none());
+    assert!(project.session.begin_last_change().is_none());
+}
+
+#[test]
+fn what_waits_for_a_run_is_what_a_change_can_reach() {
+    let mut project = Project::new("difference-waiting");
+    let waiting = |session: &Session| names(&session.state().waiting);
+    let brighter = |level| set("threshold", "threshold", json!(level));
+    project.session.apply(brighter(100)).unwrap();
+    assert!(waiting(&project.session).is_empty(), "nothing ran");
+    project.session.run().unwrap();
+    assert!(waiting(&project.session).is_empty());
+
+    project.session.apply(brighter(200)).unwrap();
+    let after = waiting(&project.session);
+    assert!(after.contains(&"threshold".to_owned()) && after.contains(&"count".to_owned()));
+    assert!(!after.contains(&"load".to_owned()) && !after.contains(&"gray".to_owned()));
+    // Taken back, everything is as the last run left it.
+    project.session.undo().unwrap();
+    assert!(waiting(&project.session).is_empty());
+
+    // Two changes since the run: both count.
+    project.session.apply(brighter(60)).unwrap();
+    project
+        .session
+        .apply(set("window", "size", json!(5)))
+        .unwrap();
+    assert!(waiting(&project.session).len() > after.len());
+    // A run of an earlier state leaves what was changed after it began.
+    let job = project.session.begin_run().unwrap();
+    project.session.apply(brighter(61)).unwrap();
+    project.session.finish_run(job.execute()).unwrap();
+    assert_eq!(waiting(&project.session), after);
+    project.session.run().unwrap();
+    assert!(waiting(&project.session).is_empty());
+
+    // Other inputs may reach anything.
+    project.session.update_layout(LayoutUpdate::SetRunInput {
+        id: interface("level"),
+        value: Some(Literal::Int(200)),
+    });
+    let nodes = project.session.workflow().nodes.len();
+    assert_eq!(waiting(&project.session).len(), nodes);
 }
 
 #[test]

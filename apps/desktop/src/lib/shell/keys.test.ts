@@ -21,7 +21,7 @@ it('no two commands have the same keys to begin with, and all of them may have t
   const all = allCommands(bench);
   const keys = all.flatMap((c) => c.keys ?? []);
   expect(new Set(keys).size).toBe(keys.length);
-  expect(all.flatMap((c) => (c.keys ?? []).map((k) => unfit(k, c.typing === true))).filter(Boolean)).toEqual([]);
+  expect(all.flatMap((c) => (c.keys ?? []).map((k) => unfit(k, c.typing === true, c.end !== undefined))).filter(Boolean)).toEqual([]);
 });
 
 it('are heard, shown and kept as they were changed', () => {
@@ -54,6 +54,9 @@ it('say why some cannot be taken', () => {
   expect(unfit('R', true)).toContain('Ctrl');
   expect(unfit('R', false)).toContain('picture');
   expect(unfit('Shift+R', false)).toBeNull();
+  // One that lasts as long as its key may have a letter, but none of the picture's.
+  expect(unfit('R', false, true)).toBeNull();
+  expect(unfit('M', false, true)).toContain('picture');
   expect(unfit('Escape', true)).not.toBeNull();
   expect(unfit('Ctrl++', true)).toBeNull();
   expect(shown('Ctrl+Shift++')).toBe('Ctrl ⇧ +');

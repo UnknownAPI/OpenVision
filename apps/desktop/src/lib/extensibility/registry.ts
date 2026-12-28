@@ -109,6 +109,8 @@ export interface Command {
   /** For something that is on or off. */
   on?: (bench: Workbench) => boolean;
   run: (bench: Workbench) => unknown;
+  /** Lasts as long as its key is held: what letting go does. */
+  end?: (bench: Workbench) => unknown;
 }
 
 class Registry<Key, Item> {

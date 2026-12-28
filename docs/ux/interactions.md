@@ -1284,7 +1284,7 @@ Made from [interactions.json](interactions.json), never edited by hand.
 
 - **Workspace:** picture
 - **Preconditions:** A run, and values that are tried or were just changed
-- **Trigger:** Before, With the change, or both beside each other
+- **Trigger:** Before, Now, or both beside each other
 - **Feedback:** The picture of the run or of the preview at the same place; the outputs with it
 - **Transient state:** Until the next value, a run, or it is discarded
 - **Result:** None: a way of looking
@@ -1297,7 +1297,51 @@ Made from [interactions.json](interactions.json), never edited by hand.
 - **Keyboard:** The buttons by tab and Enter
 - **Reduced motion:** At once
 - **Performance target:** none
-- **Verification:** src/lib/panels/trying.test.ts, crates/ov-cli/tests/calibrated_images.rs, bench/properties.mjs (a page)
+- **Verification:** src/lib/panels/trying.test.ts, src/lib/graph/change.app.test.ts, crates/ov-cli/tests/calibrated_images.rs, bench/properties.mjs (a page)
+- **Review:** none
+
+## See the graph as it was before the change
+
+`graph.results-before`
+
+- **Workspace:** graph
+- **Preconditions:** A run after a change, or a value that is tried
+- **Trigger:** Hold B (changeable), or Before in the list of what changed
+- **Feedback:** Values, pictures and settings of before; the line says Before
+- **Transient state:** While the key is held
+- **Result:** None: a way of looking
+- **Validation:** Nothing runs for it
+- **Commit:** None
+- **Completion:** The results of now are back when the key is released
+- **Cancellation:** Release the key; the window losing the focus releases it too
+- **Failure:** No result before: the key does nothing
+- **Undo:** no
+- **Keyboard:** B held; not in a text field
+- **Reduced motion:** At once
+- **Performance target:** none
+- **Verification:** src/lib/graph/change.app.test.ts, e2e/engineering.mjs
+- **Review:** none
+
+## Read what a change did to the outputs
+
+`graph.what-changed`
+
+- **Workspace:** graph
+- **Preconditions:** A run after a change, or a value that is tried
+- **Trigger:** Press the line below the graph
+- **Feedback:** What was changed; each output before and after; the equal ones counted and folded
+- **Transient state:** The list is open
+- **Result:** None: a way of looking
+- **Validation:** An answer for another run or revision is dropped
+- **Commit:** None
+- **Completion:** An output shows its node; Clear marks takes the marks off the graph
+- **Cancellation:** Escape, or a press elsewhere
+- **Failure:** What cannot be compared says so; no output changed is said outright
+- **Undo:** no
+- **Keyboard:** Tab to the line, Enter; Tab through the outputs
+- **Reduced motion:** At once
+- **Performance target:** none
+- **Verification:** src/lib/graph/change.app.test.ts, e2e/engineering.mjs
 - **Review:** none
 
 ## Use a measured or annotated shape as the value of a property
@@ -1354,7 +1398,7 @@ Made from [interactions.json](interactions.json), never edited by hand.
 - **Feedback:** The keys as they are pressed, whose they are, or why they cannot be had
 - **Transient state:** What was pressed, until it is taken
 - **Result:** The command has these keys and no other has them; kept for this person
-- **Validation:** Keys with a meaning everywhere, and letters alone, are refused with the reason
+- **Validation:** Keys with a meaning everywhere, and letters alone (unless the command lasts while its key is held), are refused with the reason
 - **Commit:** None: no document changes
 - **Completion:** Menus, hints and the list show the new keys
 - **Cancellation:** Escape: as it was

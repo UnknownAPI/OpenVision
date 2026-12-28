@@ -3,7 +3,7 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-28 (milestone 9.4: Set up, Label and Check of the Dataset Studio in the application).
+Last updated: 2026-12-28 (milestone 9.4: what a change did, and the results before it, in the window).
 
 ## M9.4 now (2026-12-28)
 
@@ -16,8 +16,8 @@ Last updated: 2026-12-28 (milestone 9.4: Set up, Label and Check of the Dataset 
 - **Built, headless** (sections 7 to 9, ADR 0087): one comparison of two runs per node output
   (`ov_session::difference`) for previews, experiments, two workflow files and the document before
   and after its last change; the result before that change, kept for one step and bounded; a preview
-  up to chosen nodes. What differs: [experiments.md](experiments.md#what-differs). The window uses none
-  of it yet, and what comparing costs beside the hand is not measured.
+  up to chosen nodes. What differs: [experiments.md](experiments.md#what-differs). What comparing costs
+  beside the hand is not measured.
 - **Increment 1, in the window**: the tabs are Set up, Label, Check, Train, Evaluate; Samples and
   Annotate stand beside them; Proposals and Quality are gone. What each can do is
   [dataset-studio.md](dataset-studio.md). The 38 options O1 to O38 are listed in
@@ -25,7 +25,17 @@ Last updated: 2026-12-28 (milestone 9.4: Set up, Label and Check of the Dataset 
   Not there yet: suggestions from unsaved changes of the open workflow (it runs the saved file and
   says so); Train and Evaluate are as they were. Looked at in a page with stand-in answers, not in
   the application by a person. The desktop scenarios are adapted; read their result in CI.
-- **Next**: increment 2 of section 54 (what differs, and the result before, in the window); beside it
+- **Increment 2, in the window**: the states of a value on the nodes, the line below the graph with its
+  list, and *Before* (`B` held, and a switch in the viewer):
+  [desktop.md](desktop.md#what-a-change-did). `Session::begin_last_change` and `DocumentState::waiting`
+  are new. Looked at in a page with stand-in answers, light and dark, narrow and wide; its steps in
+  `e2e/engineering.mjs` run in CI: read their result. Not there: marks inside subgraphs, the dataset
+  in the line (increment 4), a movement along changed connections.
+- **CI on `4c97ab1`** failed: clippy 1.101 rejects closures that 1.99 on the development machine accepts
+  (14 changed; jobs stop at the first crate, so more may show), `bench/popups.mjs` opened tabs that are
+  gone, and `e2e/dataset-studio.mjs` expected a person's label to be reviewed. Corrected with
+  increment 2, not confirmed by a run yet; `popups.mjs` was not run locally.
+- **Next**: increment 3 of section 54 (previews of edits, pictures on nodes, live by default); beside it
   ADR a (the lane beside the hand), which sections 10 to 12 wait for.
 - **Restriction**: the desktop application is not driven on the development machine; its scenarios
   run in CI only.

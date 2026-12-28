@@ -29,6 +29,7 @@
   import TopBar from '$lib/shell/TopBar.svelte';
   import Sidebar from '$lib/shell/Sidebar.svelte';
   import { heard, withKeys } from '$lib/shell/commands';
+  import type { Workbench } from '$lib/shell/workbench.svelte';
   import { arrange, BAR, GAP, INSPECTOR, LINGER, LOWER, SIDE, VIEWER, type Box } from '$lib/shell/layout';
   import Pin from '@lucide/svelte/icons/pin';
   import { sheet } from '$lib/shell/motion';
@@ -82,13 +83,25 @@
     const command = heard(bench, event);
     if (!command) return;
     event.preventDefault();
+    if (command.end) {
+      // The system repeats a key that is held: it was heard already.
+      if (event.repeat || lasting) return;
+      lasting = { end: command.end, bench, key: event.key.toLowerCase() };
+    }
     void command.run(bench);
+  }
+  /** What goes on for as long as a key is held. */
+  let lasting: { end: (bench: Workbench) => unknown; bench: Workbench; key: string } | null = null;
+  function ended() {
+    const over = lasting;
+    lasting = null;
+    if (over) void over.end(over.bench);
   }
 </script>
 
 <!-- Another program may have changed the file while the window was in the background. -->
 <!-- The two buttons at the side of a mouse go back and forth. -->
-<svelte:window onkeydown={keydown} onmouseup={(event) => (event.button === 3 || event.button === 4) && (event.preventDefault(), bench.way.go(event.button === 3 ? -1 : 1))} onfocus={() => (void model.checkDisk(), bench.versions.again())} bind:devicePixelRatio={() => ratio, (now) => (ratio = now || 1)} />
+<svelte:window onkeydown={keydown} onkeyup={(event) => event.key.toLowerCase() === lasting?.key && ended()} onblur={ended} onmouseup={(event) => (event.button === 3 || event.button === 4) && (event.preventDefault(), bench.way.go(event.button === 3 ? -1 : 1))} onfocus={() => (void model.checkDisk(), bench.versions.again())} bind:devicePixelRatio={() => ratio, (now) => (ratio = now || 1)} />
 
 <!-- Outside the workflow what the window has to say lies over the sheet and moves
      nothing; what only concerns the workflow file waits for the workflow. -->

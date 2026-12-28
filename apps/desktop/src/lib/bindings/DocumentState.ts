@@ -113,4 +113,10 @@ valid: boolean,
 /**
  * Set when a layout file existed but could not be used.
  */
-layout_warning: string | null, };
+layout_warning: string | null, 
+/**
+ * Nodes of the workflow's own graph whose results in the last run are
+ * from before a change that can reach them. The others show what a run
+ * would give them now. Empty when nothing ran.
+ */
+waiting?: Array<NodeId>, };

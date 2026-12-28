@@ -1007,12 +1007,12 @@ evidence for none of them.
 | 43 | A change that would fail at run time shows the failure before it is kept. | open | |
 | 44 | Letting go keeps exactly what was shown, as one undo step. | open | |
 | 45 | Escape or leaving drops a look and leaves nothing. | open | |
-| 46 | A look for another revision or hand is never shown. | open | |
-| 47 | The six states of a value are distinguishable without colour. | open | |
-| 48 | "Same" after a change is shown by nothing, and the line says "no output changed". | open | |
-| 49 | The line says state, change, outputs on this picture, pictures of the dataset and time. | open | |
-| 50 | The line lists the outputs before and after and the pictures that changed. | open | |
-| 51 | "Before" shows graph and viewer as they were and runs nothing. | open | |
+| 46 | A look for another revision or hand is never shown. | part | A comparison that a run, a change or a newer answer overtook is dropped: `src/lib/graph/change.app.test.ts`, `the_last_change_is_told_with_both_results`. Pictures while resting (row 36) do not exist yet |
+| 47 | The six states of a value are distinguishable without colour. | part | Outline, dashes, fading and a word each: `src/lib/graph/change.app.test.ts`; looked at in light and dark; the desktop scenario (`e2e/engineering.mjs`) is written and not read in CI yet |
+| 48 | "Same" after a change is shown by nothing, and the line says "no output changed". | part | `src/lib/graph/change.app.test.ts`; the desktop scenario (`e2e/engineering.mjs`) is written and not read in CI yet |
+| 49 | The line says state, change, outputs on this picture, pictures of the dataset and time. | part | All but the pictures of the dataset, which come with increment 4: `src/lib/graph/change.app.test.ts` |
+| 50 | The line lists the outputs before and after and the pictures that changed. | part | The outputs: `src/lib/graph/change.app.test.ts`. Pictures that changed come with increment 4 |
+| 51 | "Before" shows graph and viewer as they were and runs nothing. | part | `src/lib/graph/change.app.test.ts` counts what is asked of the backend; the desktop scenario (`e2e/engineering.mjs`) is written and not read in CI yet |
 | 52 | "What moves this?" orders the settings before an output and gives the stretch over which it stays. | open | |
 | 53 | It says that one setting was varied and offers the search. | open | |
 | 54 | Muting shows the workflow without the node, held or pressed. | open | |
@@ -1021,8 +1021,8 @@ evidence for none of them.
 | 57 | The graph is live by default within a budget and says why when it is not. | open | |
 | 58 | Live can be suspended and resumed, remembered outside the workflow file. | open | |
 | 59 | The node library is where it was, with nothing removed. | open | |
-| 60 | Every behaviour of the live graph is reachable by keyboard. | open | |
-| 61 | Reduced motion is respected. | open | |
+| 60 | Every behaviour of the live graph is reachable by keyboard. | part | The line, its list, `B`; the rest of the live graph does not exist yet |
+| 61 | Reduced motion is respected. | part | What was added does not move; the rest does not exist yet |
 
 **The dataset in the workflow**
 
@@ -1076,7 +1076,7 @@ evidence for none of them.
 | 92 | The measurements of section 52 are recorded with their raw numbers. | open | |
 | 93 | The hand is not held up while other work runs, as measured. | open | |
 | 94 | Light and dark, narrow and wide, with popups open, are covered by scenarios. | open | |
-| 95 | The review questions of `docs/ux/README.md` are answered for each increment. | open | |
+| 95 | The review questions of `docs/ux/README.md` are answered for each increment. | part | Increments 1 and 2 in the pull request |
 | 96 | The owner has tried the live graph and the Dataset Studio in the application and said what they found. | open | |
 
 ## Later milestones

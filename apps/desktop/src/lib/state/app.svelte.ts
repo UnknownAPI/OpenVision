@@ -18,6 +18,7 @@ import type { TasksModel } from './tasks.svelte';
 import type { ShellModel, Theme } from '$lib/shell/shell.svelte';
 import { between, flag, list, Memory, orNull, shape, Shelf, small, soon, text, type Check, type Small } from '$lib/shell/kept';
 import { Workbench } from '$lib/shell/workbench.svelte';
+import { ChangeModel } from './change.svelte';
 import { ExperimentModel } from './experiment.svelte';
 import { TryModel } from './trying.svelte';
 import { installTestInterface } from '$lib/viewer/probe';
@@ -46,7 +47,8 @@ import { toBackendError, type Backend, type BackendError } from '$lib/backend/ap
 import type { ResourceInfo } from '$lib/bindings/ResourceInfo';
 import { beginConnection, endConnection, setCandidates } from '$lib/graph/connection.svelte';
 import { differing } from '$lib/changes';
-import { graphOf, outOfDate, projectGraph, soFar, type Graph, type GraphContent } from '$lib/graph/projection';
+import { WAITING } from '$lib/graph/marks';
+import { graphOf, hadBefore, outOfDate, projectGraph, soFar, type Graph, type GraphContent } from '$lib/graph/projection';
 import { runAt, subgraphsAlong, type RunStep } from '$lib/graph/trace';
 import type { NestedRun } from '$lib/bindings/NestedRun';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
@@ -336,6 +338,8 @@ export class AppModel {
   }
   /** Values tried without changing the workflow. */
   readonly trying: TryModel = new TryModel(this);
+  /** What the last change, or the one in the hand, did to the results. */
+  readonly change: ChangeModel = new ChangeModel(this);
   readonly experiment = new ExperimentModel(this);
   /**
    * The experiment file this document is the copy of (docs/experiments.md):
@@ -343,7 +347,7 @@ export class AppModel {
    */
   experimentOf = $state<string | null>(null);
   /** What results are shown of: the last run, or it with a preview in it. */
-  readonly shownResults = $derived<RunView | null>(this.trying.over(this.run));
+  readonly shownResults = $derived<RunView | null>(this.change.runBefore ?? this.trying.over(this.run));
 
   constructor(backend: Backend, bench?: Workbench) {
     this.#backend = backend;
@@ -358,6 +362,10 @@ export class AppModel {
         void this.scope;
         const node = this.following ? this.selectedNode : null;
         untrack(() => void this.#follow(node));
+      });
+      $effect(() => {
+        const { run } = this;
+        untrack(() => void this.change.follow(run));
       });
       $effect(() => {
         const doc = this.doc;
@@ -473,7 +481,7 @@ export class AppModel {
   shownRun = $state.raw<RunStep[]>([]);
   /** That run, if the last run has it and it is a run of what is shown. */
   nestedRun = $derived.by<NestedRun | null>(() => {
-    const report = this.run?.report ?? null;
+    const report = (this.change.runBefore ?? this.run)?.report ?? null;
     const along = subgraphsAlong(report, this.shownRun);
     if (!along || along.length === 0 || along.length !== this.scopePath.length) return null;
     if (along.some((subgraph, depth) => subgraph !== this.scopePath[depth])) return null;
@@ -491,11 +499,17 @@ export class AppModel {
   /** What the canvas and the inspector draw, derived from backend state. */
   graph = $derived.by<Graph>(() => {
     if (!this.doc) return { nodes: [], edges: [] };
-    const graph = projectGraph(this.doc, this.definitions, this.scope === null ? this.shownResults : this.run, this.types, this.scope, this.nestedRun);
+    const graph = projectGraph(this.doc, this.definitions, this.scope === null ? this.shownResults : (this.change.runBefore ?? this.run), this.types, this.scope, this.nestedRun);
     // Breakpoints and the paused node are the editor's, not the document's.
     const paused = this.debug.pausedHere ? this.debug.paused : null;
     const differs = differing(this.differences, this.scope);
+    const { marks, before } = this.change;
+    // What the changed inputs had, while that is looked at.
+    if (before) hadBefore(graph, this.change.last?.changes ?? [], this.scope);
     for (const node of graph.nodes) {
+      const mark = this.scope === null ? marks.get(node.id) : undefined;
+      if (before || (mark && mark.how !== 'waiting')) node.data.stale = false;
+      node.data.mark = mark ?? (node.data.stale ? WAITING : null);
       node.data.breakpoints = this.debug.at(node.id);
       node.data.differs = differs.get(node.id) ?? null;
       node.data.paused = paused?.node === node.id ? paused.when : null;
@@ -930,6 +944,7 @@ export class AppModel {
               : await this.#backend.applyEdits(command.map(scoped), revision)
             : await this.#backend.applyEdit(scoped(command), revision),
         );
+        this.change.came('Changed', this.doc!.revision);
       });
       // The document changed without this window knowing: show what it is
       // now. The edit was not applied and the message says why.
@@ -1188,6 +1203,7 @@ export class AppModel {
       if (!this.doc?.can_undo) return;
       await this.#guard(async () => {
         this.#accept(await this.#backend.undo());
+        this.change.came('Undone', this.doc!.revision);
       });
     });
   }
@@ -1197,6 +1213,7 @@ export class AppModel {
       if (!this.doc?.can_redo) return;
       await this.#guard(async () => {
         this.#accept(await this.#backend.redo());
+        this.change.came('Redone', this.doc!.revision);
       });
     });
   }

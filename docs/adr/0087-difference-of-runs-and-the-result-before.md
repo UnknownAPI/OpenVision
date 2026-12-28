@@ -52,6 +52,12 @@ can still be told apart. Values inside subgraph runs are not kept.
 **A preview ends at chosen nodes** with `up_to`, at the level `downstream` only: the
 other levels already say how far they go. It uses `RunOptions::target` of the engine.
 
+**The window asks once per run** (`Session::begin_last_change`): what was changed, the result before
+and the difference, in one answer that belongs to one revision and one set of inputs. The comparison
+runs off the session's lock and ends when a run, a change or another document overtakes it.
+`DocumentState::waiting` names the nodes whose results are from before a change that can reach them;
+a frontend does not work that out itself. A preview is compared only at the exact levels.
+
 ## Consequences
 
 - An experiment file holds a description of every node output per run. Files from before
@@ -64,4 +70,5 @@ other levels already say how far they go. It uses `RunOptions::target` of the en
 ## Open questions
 
 What the comparison costs beside the hand is measured with the other measurements of the
-milestone (specification, section 52), before the window asks for it on every movement.
+milestone (specification, section 52). The window asks for it after a run and for exact previews, not
+for the quick look while a value moves; that cost is not measured yet.

@@ -299,7 +299,8 @@ found in the list of everything and belong to the person, not to a project.
 **Keys** (`shell/keys.svelte.ts`, *Keys…* in the list of everything) are those of the command
 until a person presses others for it. Only what differs is kept. Two commands never have the
 same: whose keys they are is said before they are taken. Escape, Enter, Tab, Delete, the arrows
-and the letters of the picture's tools are not given away. A hint names keys with `withKeys`,
+and the letters of the picture's tools are not given away; a letter alone only to a command that lasts
+while it is held. A hint names keys with `withKeys`,
 never as text of its own.
 
 **Density** (*More room around things*): every space and height of a panel is a multiple of

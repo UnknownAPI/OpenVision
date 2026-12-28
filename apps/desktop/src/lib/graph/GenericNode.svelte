@@ -17,6 +17,7 @@
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import { carry } from '$lib/graph/carry.svelte';
   import { apart, ownerOf, portFeedback } from '$lib/graph/connection.svelte';
+  import { MARK_TITLES, MARK_WORDS } from '$lib/graph/marks';
   import type { NodeView } from '$lib/graph/projection';
   import type { Type } from '$lib/bindings/Type';
   import { formatDuration, typeColor } from '$lib/format';
@@ -56,7 +57,6 @@
   class:border-destructive={invalid}
   class:ring-1={selected}
   class:ring-primary={selected}
-  class:opacity-80={data.stale}
   class:invisible={arriving}
   class:ov-apart={!held && apart(owner?.(), data.nodeId)}
   data-name={data.title}
@@ -66,6 +66,7 @@
   data-paused={data.paused ?? 'none'}
   data-collapsed={data.collapsed}
   data-differs={data.differs?.how ?? 'none'}
+  data-result={data.differs ? 'none' : (data.mark?.how ?? 'none')}
   class:ring-2={!!data.paused}
   class:ring-warning={!!data.paused}
 >
@@ -128,20 +129,23 @@
       <span title={data.warnings.map((d) => d.message).join('\n')}><TriangleAlert class="size-3.5 text-warning" /></span>
     {/if}
     {#if data.differs}<span class="shrink-0 text-2xs text-primary" title="Differs from the compared workflow" data-testid="differs">{data.differs.how}</span>{/if}
+    {#if data.mark}<span class="shrink-0 text-2xs {data.mark.how === 'waiting' ? 'text-muted-foreground' : 'text-warning'}" title={MARK_TITLES[data.mark.how]} data-testid="result-mark">{MARK_WORDS[data.mark.how]}</span>{/if}
     {#if data.iterations !== null}
       <span class="font-mono text-2xs text-muted-foreground" title="{data.iterations} iterations in the last run" data-testid="iterations">×{data.iterations}</span>
     {/if}
-    {#if data.status === 'ok'}
-      <span class="flex items-center gap-1 font-mono text-2xs text-success" title="Executed successfully">
-        <CircleCheck class="size-3.5" />{data.durationNs === null ? '' : formatDuration(data.durationNs)}
+    {#if data.mark && data.mark.how !== 'changed' && data.status === 'ok'}
+      <!-- Not the result of a run of the workflow as it is: no check, no time. -->
+    {:else if data.status === 'ok'}
+      <span class="flex items-center gap-1 font-mono text-2xs text-success" title="Executed successfully{data.mark && data.durationNs !== null ? ` in ${formatDuration(data.durationNs)}` : ''}">
+        <CircleCheck class="size-3.5" />{data.durationNs === null || data.mark ? '' : formatDuration(data.durationNs)}
       </span>
     {:else if data.status === 'failed'}
       <span class="flex items-center gap-1 font-mono text-2xs text-destructive" title={data.runError?.message ?? 'Failed'}>
         <CircleX class="size-3.5" />failed
       </span>
     {:else if data.status === 'skipped'}
-      <span class="flex items-center gap-1 font-mono text-2xs text-muted-foreground" title="Not executed: a dependency did not succeed">
-        <CircleMinus class="size-3.5" />skipped
+      <span class="flex items-center gap-1 font-mono text-2xs text-muted-foreground" title="Not run: {data.notRun}" data-testid="not-run">
+        <CircleMinus class="size-3.5" />not run
       </span>
     {/if}
     {#if data.collapsed}
@@ -195,13 +199,14 @@
         </div>
       {/each}
       {#each data.outputs as port (port.id)}
+        {@const mark = data.mark?.at[port.id]}
         <div
           class="relative flex h-5 items-center justify-end gap-1.5 px-3"
           title="{port.name}: {port.typeText}{port.description ? ' — ' + port.description : ''}"
           data-testid="output-{port.id}"
         >
-          <span class="mr-auto max-w-28 truncate font-mono text-2xs text-muted-foreground">
-            {#if port.hasImage}<ImageIcon class="inline size-3" />{:else}{port.valueText}{/if}
+          <span class="value mr-auto max-w-28 truncate font-mono text-2xs text-muted-foreground" title={mark?.title} data-testid={mark ? 'value-change' : undefined}>
+            {#if port.hasImage}<ImageIcon class="inline size-3" />{#if mark}<span class="ml-1 text-warning">changed</span>{/if}{:else if mark?.was && mark.now}{mark.was} <span class="text-foreground">→ {mark.now}</span>{:else}{port.valueText}{#if mark}<span class="text-warning"> changed</span>{/if}{/if}
           </span>
           {#if port.published}<span class="text-2xs text-primary" title="Published workflow output">⇢</span>{/if}
           <span class="truncate">{port.name}</span>
@@ -297,8 +302,23 @@
     outline: 2px solid var(--success);
     outline-offset: 2px;
   }
-  .ov-node[data-differs='changed'] {
+  .ov-node[data-differs='changed'],
+  .ov-node[data-result='changed'] {
     outline: 2px solid var(--warning);
     outline-offset: 2px;
+  }
+  /* Looked at, not kept: the workflow is as it was. */
+  .ov-node[data-result='preview'],
+  .ov-node[data-result='approximate'] {
+    outline: 2px dashed var(--warning);
+    outline-offset: 2px;
+  }
+  /* From before the change: what it is stays readable, what it gave steps back. */
+  .ov-node[data-result='waiting'] .value {
+    opacity: 0.5;
+  }
+  /* From far away nobody reads the word: the whole node steps back. */
+  :global([data-far='true']) .ov-node[data-result='waiting'] {
+    opacity: 0.6;
   }
 </style>

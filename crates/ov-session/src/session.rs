@@ -20,7 +20,7 @@ use ov_engine::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::compare::{DocumentChanges, document_changes};
+use crate::compare::{Change, DocumentChanges, compare_workflows, document_changes};
 use crate::difference::{KeptRun, Reach, RunDifference, compare_runs};
 use crate::edit::{self, EditCommand, EditError, Position};
 use crate::images::{ImageHandle, ImageInfo, ImageStore, MAX_RASTER_BYTES, MAX_RASTER_OVERLAYS};
@@ -244,6 +244,12 @@ pub struct DocumentState {
     pub valid: bool,
     /// Set when a layout file existed but could not be used.
     pub layout_warning: Option<String>,
+    /// Nodes of the workflow's own graph whose results in the last run are
+    /// from before a change that can reach them. The others show what a run
+    /// would give them now. Empty when nothing ran.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<NodeId>>", optional))]
+    pub waiting: Vec<NodeId>,
 }
 
 /// One port of one node.
@@ -632,6 +638,44 @@ pub struct ResultBefore {
         )
     )]
     pub left_out: BTreeMap<NodeId, BTreeMap<PortId, ov_engine::RecordedValue>>,
+}
+
+/// The last change that can change results: what it was, and what the document
+/// gave before and gives after it ([`Session::begin_last_change`]).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, Serialize)]
+pub struct LastChange {
+    /// Of the run after it. An answer for another run than the one that is
+    /// shown is of no use.
+    pub revision: u64,
+    pub inputs_revision: u64,
+    pub changes: Vec<Change>,
+    pub before: ResultBefore,
+    pub difference: RunDifference,
+}
+
+/// A comparison that can be made without the session.
+pub struct LastChangeJob {
+    changes: Vec<Change>,
+    before: ResultBefore,
+    runs: (Arc<KeptRun>, Arc<KeptRun>),
+    cancel: CancellationToken,
+}
+
+impl LastChangeJob {
+    /// `None` when the document has been changed, or has run, meanwhile.
+    pub fn compare(self) -> Option<LastChange> {
+        let (before, after) = &self.runs;
+        let difference = compare_runs(before, after, &Reach::default(), &self.cancel)?;
+        // The images of the result before are gone, too.
+        (!self.cancel.is_cancelled()).then_some(LastChange {
+            revision: after.revision,
+            inputs_revision: after.inputs_revision,
+            changes: self.changes,
+            before: self.before,
+            difference,
+        })
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -1052,6 +1096,14 @@ pub struct Session {
     /// The result before as it was shown, and its images.
     before_view: Option<ResultBefore>,
     before_images: Vec<ImageHandle>,
+    /// What the last change that can change results was.
+    before_changes: Vec<Change>,
+    /// Stops the comparison in progress ([`LastChangeJob`]).
+    comparing: CancellationToken,
+    /// The workflow the latest run was begun with, and the one the last run
+    /// that ended is of.
+    begun: Option<Workflow>,
+    ran: Option<Workflow>,
     /// Values of the last run that can be saved as files (a resource format
     /// is registered for their type), by node and port. Released with the
     /// run's other results.
@@ -1126,6 +1178,10 @@ impl Session {
             before_bytes: MAX_BEFORE_BYTES,
             before_view: None,
             before_images: Vec::new(),
+            before_changes: Vec::new(),
+            comparing: CancellationToken::new(),
+            begun: None,
+            ran: None,
             exportable: BTreeMap::new(),
             plottable: BTreeMap::new(),
             mappings: BTreeMap::new(),
@@ -1502,7 +1558,28 @@ impl Session {
             workflow: self.workflow.clone(),
             layout: self.layout.clone(),
             layout_warning: self.layout_warning.clone(),
+            waiting: self.waiting(),
         }
+    }
+
+    /// Nodes the changes since the last run can reach.
+    fn waiting(&self) -> Vec<NodeId> {
+        let (Some(last), Some(ran)) = (&self.last, &self.ran) else {
+            return Vec::new();
+        };
+        let nodes = self.workflow.nodes.keys();
+        // Other run values may reach any node.
+        if last.inputs_revision != self.inputs_revision {
+            return nodes.cloned().collect();
+        }
+        if last.revision >= self.results_revision {
+            return Vec::new();
+        }
+        let affected = crate::patch::summarize(ran, &self.workflow).affected;
+        nodes
+            .filter(|id| affected.iter().any(|path| path == id.as_str()))
+            .cloned()
+            .collect()
     }
 
     /// Replaces the current document. Unsaved changes are discarded; callers
@@ -1526,6 +1603,10 @@ impl Session {
         self.before = None;
         self.before_view = None;
         self.before_images.clear();
+        self.before_changes.clear();
+        self.comparing.cancel();
+        self.begun = None;
+        self.ran = None;
         self.exportable.clear();
         self.plottable.clear();
         self.mappings.clear();
@@ -2061,12 +2142,18 @@ impl Session {
                     None => Arc::clone(last),
                 });
             self.forget_before();
+            if current.is_some() {
+                self.before_changes =
+                    compare_workflows(previous, &self.workflow, None, &self.registry).changes;
+            }
             self.before = current;
             self.results_revision = self.revision;
         }
     }
 
     fn forget_before(&mut self) {
+        self.comparing.cancel();
+        self.before_changes.clear();
         self.before = None;
         self.before_view = None;
         for handle in std::mem::take(&mut self.before_images) {
@@ -2128,6 +2215,23 @@ impl Session {
         })?;
         compare_runs(before, last, &Reach::default(), &CancellationToken::new())
             .ok_or(SessionError::Superseded)
+    }
+
+    /// The last change with both results, to be compared without holding the
+    /// session. `None` when there is no result before or none after: that is
+    /// no error for one who looks after every run. Nothing runs for it.
+    pub fn begin_last_change(&mut self) -> Option<LastChangeJob> {
+        let last = Arc::clone(self.current_run()?);
+        let kept = Arc::clone(self.before.as_ref()?);
+        let before = self.result_before()?;
+        self.comparing.cancel();
+        self.comparing = CancellationToken::new();
+        Some(LastChangeJob {
+            changes: self.before_changes.clone(),
+            before,
+            runs: (kept, last),
+            cancel: self.comparing.clone(),
+        })
     }
 
     /// The last run compared with that of `before`: another version of the
@@ -2305,6 +2409,7 @@ impl Session {
             previous.cancel();
         }
         self.runs_begun += 1;
+        self.begun = Some(self.workflow.clone());
         self.cancel = Some(options.cancel.clone());
         self.progress = options
             .progress
@@ -2457,7 +2562,9 @@ impl Session {
         self.exportable.clear();
         self.plottable.clear();
         self.mappings.clear();
+        self.ran = self.begun.take();
         // The store was emptied above; what was before gets new handles.
+        self.comparing.cancel();
         self.before_view = None;
         self.before_images.clear();
         let (inputs, variables) = outcome.given;

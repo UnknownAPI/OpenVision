@@ -37,6 +37,7 @@ import type { PlacementCandidate } from '$lib/bindings/PlacementCandidate';
 import type { PortRef } from '$lib/bindings/PortRef';
 import type { Profile } from '$lib/bindings/Profile';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
+import type { LastChange } from '$lib/bindings/LastChange';
 import type { PreviewView } from '$lib/bindings/PreviewView';
 import type { WatchView } from '$lib/bindings/WatchView';
 import type { ExpressionAnswer } from '$lib/bindings/ExpressionAnswer';
@@ -225,6 +226,7 @@ function backendOf(document: number | null): Backend {
     debugEvaluate: (text) => call<WatchView | null>('debug_evaluate', { text }),
     preview: (request) => call<PreviewView>('preview', { request }),
     cancelPreview: () => call<void>('cancel_preview'),
+    lastChange: () => call<LastChange | null>('last_change'),
     applyPatch: (patch) => call<DocumentState>('apply_patch', { patch }),
     profileWorkflow: () => call('profile_workflow'),
     demonstrate: (id, value) => call('demonstrate', { id, value }),

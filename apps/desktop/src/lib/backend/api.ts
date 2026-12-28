@@ -33,6 +33,7 @@ import type { DebugCommand } from '$lib/bindings/DebugCommand';
 import type { DebugSettings } from '$lib/bindings/DebugSettings';
 import type { Patch } from '$lib/bindings/data/Patch';
 import type { PreviewRequest } from '$lib/bindings/PreviewRequest';
+import type { LastChange } from '$lib/bindings/LastChange';
 import type { PreviewView } from '$lib/bindings/PreviewView';
 import type { WatchView } from '$lib/bindings/WatchView';
 import type { ExpressionAnswer } from '$lib/bindings/ExpressionAnswer';
@@ -234,6 +235,12 @@ export interface Backend {
    */
   preview(request: PreviewRequest): Promise<PreviewView>;
   cancelPreview(): Promise<void>;
+  /**
+   * What the last change did to the results of the last run, with those from
+   * before it; nothing runs for it. `null`: there is nothing to compare. The
+   * pictures from before can be fetched until the next change or run.
+   */
+  lastChange(): Promise<LastChange | null>;
   /** Applies a patch made for the workflow as it is in its file: one change, not saved. */
   applyPatch(patch: Patch): Promise<DocumentState>;
   /** Runs the document a few times and says where the time and the memory went. */

@@ -28,7 +28,9 @@
   import { withKeys, zoomGraph } from '$lib/shell/commands';
   import { glide } from '$lib/shell/motion';
   import RunBar from '$lib/shell/RunBar.svelte';
+  import ChangeList from './ChangeList.svelte';
   import MoreTools from './MoreTools.svelte';
+  import StateLine from './StateLine.svelte';
   import type { AppModel } from '$lib/state/app.svelte';
 
   let {
@@ -46,16 +48,24 @@
   const debug = $derived(model.debug);
   const paused = $derived(debug.paused);
   const several = $derived(model.selection.length > 1);
+  const change = $derived(model.change);
+  const line = $derived(change.line);
+  /** A run that failed says so itself, unless a look says something newer. */
+  const telling = $derived(line !== null && !paused && !model.running && doc?.valid === true && (report?.status === 'completed' || line.state !== 'Up to date'));
+  let chip = $state<HTMLElement>();
   const flow = () => carry.surfaceOf(model)?.flow;
   const sep = 'mx-1 h-4 w-px shrink-0 bg-border group-data-[tightest=true]/bar:mx-0.5';
 </script>
 
 {#snippet status()}
   <button
-    class="mx-1 flex h-[30px] max-w-[16rem] min-w-[4.5rem] items-center gap-1.5 overflow-hidden group-data-[tightest=true]/bar:max-w-[30px] group-data-[tightest=true]/bar:min-w-[30px] group-data-[tightest=true]/bar:px-2 rounded-[10px] bg-field px-3 text-xs hover:bg-accent"
-    title={shell.lower ? 'Hide the bottom panel' : 'Problems, results, timings, debugging, dataset and resources'}
-    aria-expanded={shell.lower}
-    onclick={() => (shell.lower = !shell.lower)}
+    bind:this={chip}
+    class="mx-1 flex h-[30px] {telling ? 'max-w-[44rem]' : 'max-w-[16rem]'} min-w-[4.5rem] items-center gap-1.5 overflow-hidden group-data-[tightest=true]/bar:max-w-[30px] group-data-[tightest=true]/bar:min-w-[30px] group-data-[tightest=true]/bar:px-2 rounded-[10px] bg-field px-3 text-xs hover:bg-accent"
+    title={telling && change.tellable ? `${[line!.state, line!.what, line!.outputs].filter(Boolean).join(': ')}. Click for every output.` : shell.lower ? 'Hide the bottom panel' : 'Problems, results, timings, debugging, dataset and resources'}
+    aria-expanded={telling && change.tellable ? change.open : shell.lower}
+    aria-haspopup={telling && change.tellable ? 'dialog' : undefined}
+    data-tells={telling && change.tellable}
+    onclick={() => (telling && change.tellable ? (change.open = !change.open) : (shell.lower = !shell.lower))}
     data-testid="lower-toggle"
   >
     <span class="flex min-w-0 items-center gap-1.5 truncate" data-testid="toolbar-status">
@@ -71,9 +81,11 @@
       {:else if doc && !doc.valid}
         <CircleX class="size-3.5 shrink-0 text-destructive" />
         <span class="text-destructive">{model.errorCount} error{model.errorCount === 1 ? '' : 's'}</span>
+      {:else if telling && line}
+        <StateLine {line} />
       {:else if report}
-        {#if report.status === 'completed'}<CircleCheck class="size-3.5 shrink-0 text-success" />{:else}<CircleX class="size-3.5 shrink-0 text-destructive" />{/if}
-        <span class="truncate" class:text-destructive={report.status !== 'completed'}>
+        <CircleX class="size-3.5 shrink-0 text-destructive" />
+        <span class="truncate text-destructive">
           Run {report.status} in {formatDuration(report.total_duration_ns)}{model.runIsStale ? ' (out of date)' : ''}
         </span>
       {:else if doc}
@@ -82,6 +94,7 @@
     </span>
     {#if model.warningCount > 0}<span class="shrink-0 text-warning">{model.warningCount} warning{model.warningCount === 1 ? '' : 's'}</span>{/if}
   </button>
+  {#if change.open && change.tellable}<ChangeList {model} anchor={chip} />{/if}
 {/snippet}
 
 <div class="group/bar ov-sheet pointer-events-auto relative z-10 flex h-11 max-w-full min-w-0 items-center gap-0.5 px-1.5" role="toolbar" aria-label={several ? 'Workflow and selected nodes' : 'Workflow'} data-testid="toolbar" data-several={several}>

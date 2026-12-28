@@ -134,6 +134,8 @@ const builtin: Command[] = [
   { id: 'view.viewer', name: 'Picture', group: 'View', also: 'image viewer', keys: ['Ctrl+I'], typing: true, on: (b) => b.shell.viewer, run: (b) => (b.shell.viewer = !b.shell.viewer) },
   { id: 'view.lower', name: 'Toggle bottom panel', group: 'View', also: 'timings dataset resources debug', keys: ['Ctrl+J'], typing: true, on: (b) => b.shell.lower, run: (b) => (b.shell.lower = !b.shell.lower) },
   { id: 'view.split', name: 'Split view', group: 'View', also: 'split', keys: ['Ctrl+\\'], typing: true, ready: (b) => b.documents.length > 1, on: (b) => b.panes.length === 2, run: (b) => b.split() },
+  // Held, it lasts as long as the key; chosen in a list, until it is chosen again.
+  { id: 'view.before', name: 'Results before the change', group: 'View', also: 'before after compare last change previous result hold', keys: ['B'], ready: (b) => atWork(b) && b.active.change.canShowBefore, on: (b) => b.active.change.before, run: (b) => b.active.change.hold(!b.active.change.before), end: (b) => b.active.change.hold(false) },
   { id: 'view.zoom-in', name: 'Zoom in', group: 'View', also: 'closer magnify graph', keys: ['Ctrl+=', 'Ctrl+Shift++'], ready: (b) => atWork(b), run: (b) => zoomGraph(b.active, 1.2) },
   { id: 'view.zoom-out', name: 'Zoom out', group: 'View', also: 'farther graph', keys: ['Ctrl+-'], ready: (b) => atWork(b), run: (b) => zoomGraph(b.active, 1 / 1.2) },
   { id: 'view.fit', name: 'Show the whole graph', group: 'View', also: 'fit zoom all', keys: ['Ctrl+0'], ready: (b) => atWork(b), run: (b) => void carry.surfaceOf(b.active)?.flow.fitView({ duration: glide(200), padding: '8%' }) },
