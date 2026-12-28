@@ -93,6 +93,7 @@ The server lists only the tools its profile allows. Every tool carries
 | `read_dataset` | read | A dataset manifest's samples (ids, paths, tags, expected classification), filtered and paged, and missing or changed files ([datasets.md](datasets.md)). |
 | `sample_image` | read | A PNG preview of one dataset sample's image file (under a root) without running anything. |
 | `get_output` | read | The outputs of one node in the last run, nested ones as `call/0/node`. |
+| `compare_with_before` | read | What the document's last change did: node outputs of the last run against those before the change, with both values and handles to the pictures before ([experiments.md](experiments.md#what-differs)). Runs nothing. |
 | `get_image` | read | A PNG preview of an image of the last run, with its mapping to the source. |
 | `placements_for_image` | read | The poses of the last run that place a frame onto an image's frame. |
 | `image_histogram` | read | Per-channel histograms (256 bins, min, max, mean, σ) of an image of the last run, whole or a pixel rectangle, from its source pixels. |

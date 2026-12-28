@@ -164,7 +164,7 @@
         {:else}
           <div class="flex flex-col items-start gap-1.5 p-2 text-muted-foreground">
             <p>Classes name what is annotated, for example a scratch or a hole.</p>
-            <Button size="xs" variant="outline" onclick={() => data.follow('setup', () => (data.setup = 'classes'))} data-testid="classes-none-next">Create class…</Button>
+            <Button size="xs" variant="outline" onclick={() => data.follow('setup')} data-testid="classes-none-next">Create class…</Button>
           </div>
         {/each}
         {#if annotate.cls && annotate.selected.length > 0 && !annotate.locked}
@@ -200,7 +200,7 @@
               label="Sample {annotate.id ?? ''}"
             />
             {#if data.overview!.samples === 0}
-              <div class="absolute inset-0 grid place-items-center bg-background"><Empty title="No images yet" action="Import images…" onact={() => data.follow('setup', () => (data.setup = 'import'))} testid="annotate-none">Import images to annotate them here.</Empty></div>
+              <div class="absolute inset-0 grid place-items-center bg-background"><Empty title="No images yet" action="Import images…" onact={() => data.follow('setup')} testid="annotate-none">Import images to annotate them here.</Empty></div>
             {/if}
             <div class="pointer-events-none absolute inset-x-2 bottom-2 flex flex-wrap items-end justify-between gap-1.5">
               <AnnotationTools

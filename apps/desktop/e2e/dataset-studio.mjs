@@ -7,7 +7,7 @@
 //   imported after a preview, filtered, selected, described;
 // - a rectangle and a polygon drawn, a rectangle resized by its handle, an
 //   area painted and erased, undo and redo, labels;
-// - proposals of a workflow: tried, stored, one accepted, one rejected; the
+// - suggestions of a workflow, in Label: tried, stored, one accepted, one rejected; the
 //   box a person draws answered by a workflow;
 // - a version frozen, the dataset closed and opened again as it was;
 // - a partition evaluated: metrics, a failed sample with what is known and
@@ -178,6 +178,15 @@ async function main() {
     await click(`data-tab-${id}`);
     await page.pause(50);
   };
+  /** Opens an option of the group it is folded in. */
+  const option = async (group, id) => {
+    await there(`options-${group}`);
+    if (!(await page.evaluate(`${q(`option-${id}`)} !== null`))) await click(`options-${group}`);
+    const row = `${tid(`option-${id}`)} > div > button`;
+    await page.waitFor(`document.querySelector('${row}') !== null`, id);
+    if (!(await page.evaluate(`document.querySelector('${row}').getAttribute('aria-expanded') === 'true'`))) await page.click(row);
+    await page.waitFor(`document.querySelector('${row}').getAttribute('aria-expanded') === 'true'`, `${id} open`);
+  };
   const info = () => ov('data', 'info', dataset);
   /** Does something that changes the dataset and waits until it is stored. */
   async function changing(description, act) {
@@ -224,7 +233,7 @@ async function main() {
   await click('data-create');
   await there('data-setup');
   check(info().header.name === 'Plates', 'a dataset is made in the folder chosen');
-  await click('setup-classes');
+  check(await page.evaluate(`${q('data-tab-setup')}.getAttribute('aria-selected') === 'true' && ${q('step-pictures')}.dataset.done === 'false' && ${q('step-classes')}.dataset.done === 'false'`), 'an empty dataset opens on what is missing');
   for (const [name, role] of [['Good', 'label'], ['Bad', 'label'], ['Dirt', 'object'], ['Print', 'region']]) {
     await changing(`class ${name}`, async () => {
       await put('class-new', name);
@@ -234,27 +243,28 @@ async function main() {
   }
   for (const [id, acceptance] of [['good', 'accept'], ['bad', 'reject']]) {
     await click(`class-row-${id}`);
+    await there('class-acceptance');
     await changing(`acceptance of ${id}`, () => choose('class-acceptance', acceptance));
   }
   const classes = info().header.schema.classes;
   check(classes.map((c) => c.id).join() === 'good,bad,dirt,print', 'four classes, with identifiers made of their names');
   check(classes[0].acceptance === 'accept' && classes[1].acceptance === 'reject', 'what the labels mean for the part is stored');
-  await click('setup-fields');
+  await option('dataset', 'fields');
   await changing('a field', async () => {
     await put('field-new', 'Camera');
     await click('field-add');
   });
 
-  await click('setup-import');
   answer(file('pictures'));
   await click('import-folder');
   await has('import-source', 'pictures');
-  await click('import-preview');
+  // What it would bring in is looked at by itself.
   await has('import-report', '6 samples');
   check(info().samples === 0, 'a preview imports nothing');
   await click('import-do');
   await page.waitFor(`${q('import-report')}?.dataset.done === 'true'`, 'the import', 30_000);
   check(info().samples === 6, 'six pictures are imported');
+  await page.waitFor(`${q('step-pictures')}.dataset.done === 'true' && ${q('step-classes')}.dataset.done === 'true'`, 'both steps done');
   await shot('160-data-import');
 
   console.log('samples');
@@ -290,6 +300,19 @@ async function main() {
   await shot('161-data-samples');
   await page.click(`${tid('data-condition')} button`);
   await has('data-total', '6 of 6');
+
+  console.log('labels by key');
+  await tab('label');
+  const front = () => page.evaluate(`${q('label-one')}?.dataset.sample ?? null`);
+  await page.waitFor(`document.querySelector('${tile(id('plate_1'))}') !== null`, 'the pictures');
+  await page.click(tile(id('plate_1')));
+  await page.waitFor(`${q('label-one')}?.dataset.sample === '${id('plate_1')}'`, 'the picture in front');
+  await changing('a label by key', () => page.key('1', { keyCode: 49 }));
+  check((sample(id('plate_1')).annotations ?? []).some((a) => a.class === 'good' && a.source === 'human'), 'a key says what the picture is');
+  const following = await front();
+  check(following !== id('plate_1') && (sample(following).annotations ?? []).length === 0, 'the next without a label is in front by itself');
+  await changing('taking it back', () => click('data-undo'));
+  check((sample(id('plate_1')).annotations ?? []).length === 0, 'one undo takes it back');
 
   console.log('annotating');
   await open(id('plate_1'));
@@ -341,7 +364,7 @@ async function main() {
   check(erased.id === painted.id && JSON.stringify(erased.geometry) !== JSON.stringify(painted.geometry), 'the eraser changes the same area');
   await shot('162-data-annotate');
 
-  console.log('proposals');
+  console.log('suggestions');
   const become = async (port, value, cls) => {
     const scope = q(`workflow-output-${port}`);
     const set = async (label, v) => {
@@ -356,22 +379,24 @@ async function main() {
   await tab('samples');
   await click('data-select-all');
   await has('data-selected', '6 selected');
-  await tab('assist');
-  // Built as the samples are: the filter above, the ways at the left, what was found in the middle, settings at the side.
-  check(await page.evaluate(`${q('assist-filter')}?.querySelector('[data-testid="data-filter"]') != null && ${q('assist-way-generate')} !== null && ${q('assist-empty')} !== null`), 'the proposals have the filter above, the ways at the left and an empty middle');
-  check((await text('assist-scope')).includes('6 selected'), 'they say which samples they are for');
+  await tab('label');
+  await has('data-selected', '6 selected');
+  await click('suggest');
+  await there('source-alike');
   answer(file('find.ovflow.json'));
-  await click('workflow-pick');
-  await has('workflow-name', 'Bright things');
-  await has('assist-way-generate', 'Bright things');
-  check(true, 'the way at the left names the workflow chosen');
+  await click('source-file');
+  // Two classes could be what it finds: that is for a person to say.
+  await there('workflow-output-blobs');
+  check(true, 'what the workflow finds could be of two classes, so it is asked');
   await become('blobs', 'annotations', 'dirt');
   const before = info().revision;
   await click('propose-try');
-  await has('proposal-counts', '4 annotations on 3 of 6 samples');
-  check(await page.evaluate(`${q('assist-found-list')}?.querySelector('[data-testid="proposal-counts"]') != null && ${q('assist-empty')} === null`), 'the preview stands in the middle');
+  await has('label-preview', '4 suggestions on 3 of 6 pictures');
+  await has('label-preview', 'Nothing is stored yet');
   check(info().revision === before, 'trying a workflow stores nothing');
-  await changing('the proposals', () => click('propose-store'));
+  await option('suggest', 'suggest-preview');
+  await has('proposal-counts', '4 annotations on 3 of 6 samples');
+  await changing('the suggestions', () => click('label-preview-store'));
   const proposed = drawn('plate_2', 'dirt');
   check(proposed.length === 2 && proposed.every((a) => a.state === 'proposed' && a.source === 'classical'), 'its findings are proposals, not truth');
   check(proposed[0].provenance?.resources?.some((r) => r.checksum), 'they say by checksum which workflow they are from');
@@ -421,17 +446,20 @@ async function main() {
   await click(`annotation-${drawn('plate_4', 'dirt')[0].id}`);
   await changing('reviewing', () => click('review-accepted'));
 
-  console.log('quality');
-  await tab('quality');
-  check(await page.evaluate(`${q('quality-filter')}?.querySelector('[data-testid="data-filter"]') != null`), 'the analyses have the filter of the samples above');
-  await click('quality-check');
-  await click('quality-run');
+  console.log('check');
+  const untouched = info().revision;
+  await tab('check');
+  await page.waitFor(`/looked for/.test(${q('check-health')}?.innerText ?? '') && !${q('check-again')}.disabled`, 'the report that fills itself', 60_000);
+  check(info().revision === untouched, 'the report fills itself and changes nothing');
+  const listed = await page.evaluate(`[...document.querySelectorAll('[data-testid^="finding-"][data-level]')].filter((c) => c.dataset.level !== 'info').length`);
+  check((await text('data-waits-check')) === (listed === 0 ? '' : String(listed)), `the tab counts what the report lists (${listed})`);
+  await option('check', 'check-check');
   await there('check-counts');
-  await page.waitFor(`!['Not run', ''].includes(${q('quality-status-check')}?.innerText ?? '')`, 'the checks listed with what they found');
-  check(await page.evaluate(`${q('quality-found')}?.querySelector('[data-testid="check-counts"]') != null && ${q('quality-settings')} === null`), 'what the checks found stands in the middle; they need no settings');
-  await click('quality-duplicates');
-  await there('quality-settings');
-  check(true, 'an analysis with settings shows them at the side');
+  check(true, 'a check in full is an option of it');
+  await option('check', 'check-duplicates');
+  await there('duplicate-count');
+  check(await page.evaluate(`${q('check-counts')} === null`), 'one option is open at a time');
+  await shot('164-data-check');
 
   console.log('a version');
   await click('data-freeze');

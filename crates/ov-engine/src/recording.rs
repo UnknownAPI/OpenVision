@@ -24,8 +24,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 
 use crate::execute::{
-    EffectPolicy, ExecutionReport, Executor, NodeReport, RunOptions, RunStatus, TraceOptions,
-    Validity, nanos,
+    EffectPolicy, ExecutionReport, Executor, NodeReport, PublishedValue, RunOptions, RunStatus,
+    TraceOptions, Validity, nanos,
 };
 use crate::record::Machine;
 use crate::trace::{TraceEvent, TraceEventKind, visit};
@@ -110,7 +110,37 @@ pub struct RecordedValue {
     value: Option<Value>,
 }
 
+impl RecordedOutput {
+    /// What was published, with its value told ([`RecordedValue::told`]).
+    pub fn told(published: &PublishedValue) -> Self {
+        let (validity, reason) = match &published.validity {
+            Validity::Valid => ("valid", None),
+            Validity::Invalid { reason } => ("invalid", Some(reason.clone())),
+        };
+        Self {
+            validity: validity.to_owned(),
+            reason,
+            value: published.value.as_ref().map(RecordedValue::told),
+            unit: published.unit.clone(),
+        }
+    }
+}
+
 impl RecordedValue {
+    /// What a value is and by what it is recognised, without the value: enough
+    /// to tell it from another.
+    pub fn told(value: &Value) -> Self {
+        Self {
+            ty: value.value_type(),
+            summary: serde_json::to_value(value.summary()).unwrap_or(Json::Null),
+            key: content_key(value).map(|key| key.to_string()),
+            literal: None,
+            pixels: None,
+            left_out: None,
+            value: None,
+        }
+    }
+
     /// The value itself; `None` when it was not kept.
     pub fn value(&self) -> Option<&Value> {
         self.value.as_ref()
@@ -313,15 +343,7 @@ impl Keeping<'_> {
     /// `wanted`: whether it is one of those the policy keeps.
     fn keep(&mut self, value: &Value, wanted: bool) -> RecordedValue {
         let literal = self.registry.literal_from_value(value);
-        let mut kept = RecordedValue {
-            ty: value.value_type(),
-            summary: serde_json::to_value(value.summary()).unwrap_or(Json::Null),
-            key: content_key(value).map(|key| key.to_string()),
-            literal: None,
-            pixels: None,
-            left_out: None,
-            value: None,
-        };
+        let mut kept = RecordedValue::told(value);
         let small = matches!(
             value,
             Value::Bool(_) | Value::Int(_) | Value::Float(_) | Value::String(_)

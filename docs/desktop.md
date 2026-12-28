@@ -462,6 +462,33 @@ and missing sources, lists of them as a table linked to the viewer, and a
 `e2e/calibration.mjs` drives all of this on simulated pictures and compares
 the result with the command line.
 
+## What a change did
+
+After a run that followed a change, and while a value is tried, the graph shows where the results
+differ from those before (`state/change.svelte.ts`, `graph/marks.ts`):
+
+| State | On the node |
+| --- | --- |
+| Changed | outline, the word, and both values: *0 → 12*; a picture says *changed*, with the number of pixels in its hint |
+| Preview, Approximate | the same with a dashed outline and that word |
+| Waiting | values faded, and the word: the change reaches this node and it has not run since (`DocumentState::waiting`) |
+| Not run | *not run*, with the reason in its hint |
+| The same | nothing |
+
+The line below the graph says the state, what was changed, what that did to the outputs (*no output
+changed* where none did) and how long it took. In a narrow window the setting gives way first, then
+outputs and time; the hint keeps them. Pressing it lists every output before and after and folds the
+equal ones; *Clear marks* takes the marks away without changing the workflow, *All results* opens the
+bottom panel. Without a change to tell of, pressing it opens that panel, as before.
+
+**Before.** While `B` is held (*Results before the change*, changeable in *Keys…*), graph, properties
+and viewer show the results before the last change, or during a look those of the document. The
+viewer has the same as a switch, *Before / Now*, and both beside each other. Nothing runs for it.
+A key whose command ends when it is released may be a letter alone.
+
+The marks do not show inside subgraphs: values of subgraph runs are not kept. Opened again, a
+workflow has no result before.
+
 ## Debugging
 
 Breakpoints are set in the inspector (*Break before / after*) and drawn as

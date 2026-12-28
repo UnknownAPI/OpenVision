@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The samples a filter finds, as pictures or a table. Only what is on
-  // screen exists in the page, whatever the size of the dataset.
+  // The samples a filter finds, as pictures or a table, and what is known of
+  // those selected.
   import { Slider } from '$lib/components/ui/field';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronUp from '@lucide/svelte/icons/chevron-up';
@@ -16,6 +16,7 @@
   import DataFilter from './DataFilter.svelte';
   import DataSelection from './DataSelection.svelte';
   import DataThumb from './DataThumb.svelte';
+  import SampleGrid from './SampleGrid.svelte';
   import { field, words } from './show';
 
   let { data }: { data: DataModel } = $props();
@@ -23,48 +24,14 @@
 
   const table = $derived(data.look.table);
   const size = $derived(data.look.size);
-  let width = $state(600);
-  let height = $state(400);
-  const top = $derived(data.look.top);
-  let scroller = $state<HTMLDivElement | null>(null);
-  // Where one was: the list is as it was left, also after a sample was worked on.
-  $effect(() => {
-    const [box, to] = [scroller, data.look.top];
-    if (box && Math.abs(box.scrollTop - to) > 1) box.scrollTop = to;
-  });
+  let grid = $state<SampleGrid>();
+  let columns = $state(1);
   onMount(() => {
     const on = data.annotate.index;
-    if (on !== null && data.annotate.id !== null && data.row(on)?.id === data.annotate.id) void tick().then(() => show(on));
+    if (on !== null && data.annotate.id !== null && data.row(on)?.id === data.annotate.id) void tick().then(() => grid?.show(on));
   });
-  /** Brings a sample into sight, if it is not. */
-  function show(index: number): void {
-    const y = Math.floor(index / columns) * rowHeight;
-    if (scroller && (y < top || y + rowHeight > top + height)) scroller.scrollTop = Math.max(0, y - height / 2);
-  }
   /** Larger or smaller, and the sample at the top stays there. */
-  function resize(to: number): void {
-    const line = Math.floor(top / rowHeight) * columns;
-    data.look.size = to;
-    void tick().then(() => {
-      if (scroller) scroller.scrollTop = Math.floor(line / columns) * rowHeight;
-    });
-  }
-
-  const ROW = 24;
-  const columns = $derived(table ? 1 : Math.max(1, Math.floor(width / (size + 8))));
-  const rowHeight = $derived(table ? ROW : size + 40);
-  const lines = $derived(Math.ceil(data.total / columns));
-  // Some lines around the visible ones, so that scrolling shows no gaps.
-  const first = $derived(Math.max(0, Math.floor(top / rowHeight) - 2) * columns);
-  const last = $derived(Math.min(data.total, (Math.ceil((top + height) / rowHeight) + 2) * columns));
-  $effect(() => {
-    void data.pages;
-    if (last > first) data.need(first, last - 1);
-  });
-  // A card that leaves at one end is the one that comes in at the other: as
-  // many elements as fit, each for one place in turn.
-  const places = $derived((Math.ceil(height / rowHeight) + 5) * columns);
-  const at = $derived((card: number) => first + ((((card - first) % places) + places) % places));
+  const resize = (to: number) => grid?.keep(() => (data.look.size = to));
 
   const isSelected = (row: Row | undefined) => row !== undefined && (data.allSelected || data.selected.has(row.id));
   function take(e: PointerEvent, row: Row | undefined): void {
@@ -86,7 +53,7 @@
     if (by !== undefined) {
       const next = Math.min(data.total - 1, Math.max(0, at + by));
       data.pick(next, 'one');
-      show(next);
+      grid?.show(next);
     } else if (e.key === 'Enter' && at >= 0) annotate(at);
     else if (e.key.toLowerCase() === 'a' && (e.ctrlKey || e.metaKey)) data.selectAll();
     else if (e.key === 'Escape') data.clearSelection();
@@ -102,6 +69,13 @@
   }
 </script>
 
+{#snippet none()}
+  <p class="p-6 text-center text-muted-foreground" data-testid="data-none">
+    {data.overview!.samples === 0 ? 'No samples yet.' : 'No matching samples.'}
+    {#if data.overview!.samples === 0}<Button class="ml-1" size="xs" variant="outline" onclick={() => data.follow('setup')}>Import images…</Button>
+    {:else}<Button class="ml-1" size="xs" variant="outline" onclick={async () => { data.search = ''; await data.filter([]); }}>Clear filter</Button>{/if}
+  </p>
+{/snippet}
 {#snippet column(by: string, title: string, width: string, says = '')}
   {@const now = data.sort[0]?.by === by ? data.sort[0] : null}
   <button class="flex shrink-0 items-center gap-0.5 text-left hover:text-foreground {width}" class:text-foreground={now !== null} aria-label="Order by {title}{now ? (now.descending ? ', currently descending' : ', currently ascending') : ''}" title={says} onclick={() => turn(by)} data-testid="data-column-{by}">
@@ -156,87 +130,61 @@
             <span>tags</span>
           </div>
         {/if}
-        <!-- The ground is opaque on purpose: without one the browser paints the
-             whole list again for every turn of the wheel, one frame each. -->
-        <div
-          bind:this={scroller}
-          bind:clientWidth={width}
-          bind:clientHeight={height}
-          class="min-h-0 flex-1 overflow-y-auto bg-background -outline-offset-2!"
-          onscroll={(e) => (data.look.top = e.currentTarget.scrollTop)}
-          onkeydown={key}
-          role="listbox"
-          aria-multiselectable="true"
-          aria-label="Samples"
-          tabindex="0"
-          data-testid="data-samples"
-        >
-          <div class="relative" data-exact style:height="{lines * rowHeight}px">
-            {#each { length: places }, card (card)}
-              {@const index = at(card)}
-              {@const row = data.row(index)}
-              {#if index >= last}<!-- nothing lies there -->
-              {:else if table}
-                <button
-                  class="absolute flex w-full items-center gap-2 border-b px-2 text-left hover:bg-accent {isSelected(row) ? 'bg-primary/20' : ''}"
-                  style:top="{index * ROW}px"
-                  style:height="{ROW}px"
-                  role="option"
-                  tabindex="-1"
-                  onpointerdown={(e) => take(e, row)}
-                  onpointerup={() => scroller?.focus({ preventScroll: true })}
-                  aria-selected={isSelected(row)}
-                  onclick={(e) => pick(e, index)}
-                  ondblclick={() => annotate(index)}
-                  data-testid="data-sample"
-                  data-sample={row?.id}
-                >
-                  {#if row}
-                    <span class="w-16 shrink-0 truncate font-mono text-2xs text-muted-foreground">{row.id}</span>
-                    <span class="w-40 shrink-0 truncate">{row.name}</span>
-                    <span class="w-20 shrink-0 truncate">{row.partition ?? '—'}</span>
-                    <span class="w-40 shrink-0 truncate">{labels(row).join(', ') || '—'}</span>
-                    {#each header.fields.slice(0, 6) as f (f.id)}<span class="w-24 shrink-0 truncate" title={f.name}>{field(row.metadata?.[f.id]) || '—'}</span>{/each}
-                    <span class="truncate text-muted-foreground">{(row.tags ?? []).join(', ')}</span>
-                  {/if}
-                </button>
-              {:else}
-                <button
-                  class="absolute flex flex-col gap-0.5 rounded-lg p-1 text-left {isSelected(row) ? 'bg-chosen ring-[1.5px] ring-primary' : 'hover:bg-accent'}"
-                  style:left="{(index % columns) * (size + 8) + 4}px"
-                  style:top="{Math.floor(index / columns) * rowHeight + 4}px"
-                  style:width="{size}px"
-                  style:height="{rowHeight - 6}px"
-                  role="option"
-                  tabindex="-1"
-                  onpointerdown={(e) => take(e, row)}
-                  onpointerup={() => scroller?.focus({ preventScroll: true })}
-                  aria-selected={isSelected(row)}
-                  onclick={(e) => pick(e, index)}
-                  ondblclick={() => annotate(index)}
-                  data-testid="data-sample"
-                  data-sample={row?.id}
-                >
-                  {#if row}
-                    <div class="min-h-0 w-full flex-1 overflow-hidden rounded-md"><DataThumb {data} {row} /></div>
-                    <span class="w-full shrink-0 truncate px-0.5 text-2xs leading-4" title="{row.name} ({row.id})">{row.name}</span>
-                    <span class="flex w-full shrink-0 items-center gap-1 px-0.5 text-2xs leading-4 text-muted-foreground">
-                      {#each colours(row) as c (c)}<i class="size-1.5 shrink-0 rounded-full" style:background={c}></i>{/each}
-                      <span class="truncate">{[row.partition, ...labels(row)].filter(Boolean).join(' · ') || 'not annotated'}</span>
-                    </span>
-                  {/if}
-                </button>
-              {/if}
-            {/each}
-          </div>
-          {#if data.total === 0}
-            <p class="p-6 text-center text-muted-foreground" data-testid="data-none">
-              {data.overview!.samples === 0 ? 'No samples yet.' : 'No matching samples.'}
-              {#if data.overview!.samples === 0}<Button class="ml-1" size="xs" variant="outline" onclick={() => data.follow('setup', () => (data.setup = 'import'))}>Import images…</Button>
-              {:else}<Button class="ml-1" size="xs" variant="outline" onclick={async () => { data.search = ''; await data.filter([]); }}>Clear filter</Button>{/if}
-            </p>
-          {/if}
-        </div>
+        <SampleGrid bind:this={grid} {data} {table} {size} bind:top={data.look.top} bind:columns many onkeydown={key} {none}>
+          {#snippet card(index, row, box)}
+            {#if table}
+              <button
+                class="absolute flex w-full items-center gap-2 border-b px-2 text-left hover:bg-accent {isSelected(row) ? 'bg-primary/20' : ''}"
+                style:top="{box.top}px"
+                style:height="{box.height}px"
+                role="option"
+                tabindex="-1"
+                onpointerdown={(e) => take(e, row)}
+                onpointerup={() => grid?.focus()}
+                aria-selected={isSelected(row)}
+                onclick={(e) => pick(e, index)}
+                ondblclick={() => annotate(index)}
+                data-testid="data-sample"
+                data-sample={row?.id}
+              >
+                {#if row}
+                  <span class="w-16 shrink-0 truncate font-mono text-2xs text-muted-foreground">{row.id}</span>
+                  <span class="w-40 shrink-0 truncate">{row.name}</span>
+                  <span class="w-20 shrink-0 truncate">{row.partition ?? '—'}</span>
+                  <span class="w-40 shrink-0 truncate">{labels(row).join(', ') || '—'}</span>
+                  {#each header.fields.slice(0, 6) as f (f.id)}<span class="w-24 shrink-0 truncate" title={f.name}>{field(row.metadata?.[f.id]) || '—'}</span>{/each}
+                  <span class="truncate text-muted-foreground">{(row.tags ?? []).join(', ')}</span>
+                {/if}
+              </button>
+            {:else}
+              <button
+                class="absolute flex flex-col gap-0.5 rounded-lg p-1 text-left {isSelected(row) ? 'bg-chosen ring-[1.5px] ring-primary' : 'hover:bg-accent'}"
+                style:left="{box.left}px"
+                style:top="{box.top}px"
+                style:width="{box.width}px"
+                style:height="{box.height}px"
+                role="option"
+                tabindex="-1"
+                onpointerdown={(e) => take(e, row)}
+                onpointerup={() => grid?.focus()}
+                aria-selected={isSelected(row)}
+                onclick={(e) => pick(e, index)}
+                ondblclick={() => annotate(index)}
+                data-testid="data-sample"
+                data-sample={row?.id}
+              >
+                {#if row}
+                  <div class="min-h-0 w-full flex-1 overflow-hidden rounded-md"><DataThumb {data} {row} /></div>
+                  <span class="w-full shrink-0 truncate px-0.5 text-2xs leading-4" title="{row.name} ({row.id})">{row.name}</span>
+                  <span class="flex w-full shrink-0 items-center gap-1 px-0.5 text-2xs leading-4 text-muted-foreground">
+                    {#each colours(row) as c (c)}<i class="size-1.5 shrink-0 rounded-full" style:background={c}></i>{/each}
+                    <span class="truncate">{[row.partition, ...labels(row)].filter(Boolean).join(' · ') || 'not annotated'}</span>
+                  </span>
+                {/if}
+              </button>
+            {/if}
+          {/snippet}
+        </SampleGrid>
       </div>
     </Resizable.Pane>
     <Resizable.Handle />

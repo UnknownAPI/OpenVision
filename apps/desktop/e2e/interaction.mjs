@@ -488,6 +488,7 @@ await scenario(
     phases['switch to the dataset'] = { ms: Date.now() - went };
     answer(file('set'));
     await click('data-open');
+    await click('data-tab-samples');
     await has('data-total', String(SAMPLES));
     await there('data-sample');
     const list = await page.evaluate(`(() => { const r = ${q('data-samples')}.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);

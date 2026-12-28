@@ -237,6 +237,33 @@ fn frontend_fixtures_match_the_backend() {
     let run = session.run().unwrap();
     check("run.json", &json(&run), &mut stale);
 
+    // A change that leads to that run, with what was there before it; and a
+    // look at the value it had, which leaves the document alone.
+    let mut changed = self::session();
+    changed
+        .open(&dir.join("foreground_ratio.ovflow.json"))
+        .unwrap();
+    let darker: ov_session::EditCommand = serde_json::from_value(serde_json::json!(
+        {"op": "set_binding", "node": "threshold", "port": "threshold", "binding": {"const": 250}}
+    ))
+    .unwrap();
+    changed.apply(darker.clone()).unwrap();
+    changed.run().unwrap();
+    changed.undo().unwrap();
+    changed.run().unwrap();
+    let change = changed.begin_last_change().unwrap().compare().unwrap();
+    assert!(!change.difference.differing.is_empty());
+    check("last-change.json", &json(&change), &mut stale);
+    let look = ov_session::PreviewRequest {
+        node: Some(ov_core::NodeId::new("threshold").unwrap()),
+        changes: vec![darker],
+        compare: true,
+        ..ov_session::PreviewRequest::new(changed.revision(), ov_session::PreviewLevel::Exact)
+    };
+    let look = changed.preview(&look).unwrap();
+    assert!(look.difference.is_some());
+    check("preview-exact.json", &json(&look), &mut stale);
+
     // The pixels of the first image of the run, exactly as the desktop
     // application's preview channel serves them.
     let first = run
@@ -997,6 +1024,15 @@ fn dataset_fixtures_match_the_service() {
     );
     keep("check", ask(None, json!({"op": "check"})));
     keep("quality", ask(None, json!({"op": "quality"})));
+    keep("associations", ask(None, json!({"op": "associations"})));
+    keep(
+        "agreement",
+        ask(
+            None,
+            json!({"op": "agreement", "first": {"author": "ann"}, "second": {"author": "bob"}}),
+        ),
+    );
+    keep("propose_alike", ask(None, json!({"op": "propose_alike"})));
     keep(
         "duplicates",
         ask(None, json!({"op": "duplicates", "near": {}})),

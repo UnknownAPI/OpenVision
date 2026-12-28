@@ -470,20 +470,20 @@ Made from [interactions.json](interactions.json), never edited by hand.
 
 - **Workspace:** datasets
 - **Preconditions:** A proposal is chosen
-- **Trigger:** Accept or reject
+- **Trigger:** *Accept* or *Reject*, or A and X; with nothing chosen the first proposal is chosen first
 - **Feedback:** Its state
 - **Transient state:** None
 - **Result:** It is truth, or rejected
 - **Validation:** Only a person may
 - **Commit:** One operation of the dataset service, one undo step
-- **Completion:** The annotations the service returns
+- **Completion:** The annotations the service returns; the next proposal is chosen
 - **Cancellation:** Undo
 - **Failure:** Error bar of the studio; the annotation stays
 - **Undo:** yes
-- **Keyboard:** The buttons, with Tab
+- **Keyboard:** A, X
 - **Reduced motion:** No motion of its own
 - **Performance target:** none
-- **Verification:** e2e/dataset-studio.mjs
+- **Verification:** src/lib/data/data.test.ts; e2e/dataset-studio.mjs
 - **Review:** none
 
 ## Find the right number by its effect
@@ -1284,7 +1284,7 @@ Made from [interactions.json](interactions.json), never edited by hand.
 
 - **Workspace:** picture
 - **Preconditions:** A run, and values that are tried or were just changed
-- **Trigger:** Before, With the change, or both beside each other
+- **Trigger:** Before, Now, or both beside each other
 - **Feedback:** The picture of the run or of the preview at the same place; the outputs with it
 - **Transient state:** Until the next value, a run, or it is discarded
 - **Result:** None: a way of looking
@@ -1297,7 +1297,51 @@ Made from [interactions.json](interactions.json), never edited by hand.
 - **Keyboard:** The buttons by tab and Enter
 - **Reduced motion:** At once
 - **Performance target:** none
-- **Verification:** src/lib/panels/trying.test.ts, crates/ov-cli/tests/calibrated_images.rs, bench/properties.mjs (a page)
+- **Verification:** src/lib/panels/trying.test.ts, src/lib/graph/change.app.test.ts, crates/ov-cli/tests/calibrated_images.rs, bench/properties.mjs (a page)
+- **Review:** none
+
+## See the graph as it was before the change
+
+`graph.results-before`
+
+- **Workspace:** graph
+- **Preconditions:** A run after a change, or a value that is tried
+- **Trigger:** Hold B (changeable), or Before in the list of what changed
+- **Feedback:** Values, pictures and settings of before; the line says Before
+- **Transient state:** While the key is held
+- **Result:** None: a way of looking
+- **Validation:** Nothing runs for it
+- **Commit:** None
+- **Completion:** The results of now are back when the key is released
+- **Cancellation:** Release the key; the window losing the focus releases it too
+- **Failure:** No result before: the key does nothing
+- **Undo:** no
+- **Keyboard:** B held; not in a text field
+- **Reduced motion:** At once
+- **Performance target:** none
+- **Verification:** src/lib/graph/change.app.test.ts, e2e/engineering.mjs
+- **Review:** none
+
+## Read what a change did to the outputs
+
+`graph.what-changed`
+
+- **Workspace:** graph
+- **Preconditions:** A run after a change, or a value that is tried
+- **Trigger:** Press the line below the graph
+- **Feedback:** What was changed; each output before and after; the equal ones counted and folded
+- **Transient state:** The list is open
+- **Result:** None: a way of looking
+- **Validation:** An answer for another run or revision is dropped
+- **Commit:** None
+- **Completion:** An output shows its node; Clear marks takes the marks off the graph
+- **Cancellation:** Escape, or a press elsewhere
+- **Failure:** What cannot be compared says so; no output changed is said outright
+- **Undo:** no
+- **Keyboard:** Tab to the line, Enter; Tab through the outputs
+- **Reduced motion:** At once
+- **Performance target:** none
+- **Verification:** src/lib/graph/change.app.test.ts, e2e/engineering.mjs
 - **Review:** none
 
 ## Use a measured or annotated shape as the value of a property
@@ -1354,7 +1398,7 @@ Made from [interactions.json](interactions.json), never edited by hand.
 - **Feedback:** The keys as they are pressed, whose they are, or why they cannot be had
 - **Transient state:** What was pressed, until it is taken
 - **Result:** The command has these keys and no other has them; kept for this person
-- **Validation:** Keys with a meaning everywhere, and letters alone, are refused with the reason
+- **Validation:** Keys with a meaning everywhere, and letters alone (unless the command lasts while its key is held), are refused with the reason
 - **Commit:** None: no document changes
 - **Completion:** Menus, hints and the list show the new keys
 - **Cancellation:** Escape: as it was
@@ -1526,7 +1570,7 @@ Made from [interactions.json](interactions.json), never edited by hand.
 
 - **Workspace:** datasets
 - **Preconditions:** The draft is shown, not a frozen version; nothing else long runs on the dataset
-- **Trigger:** *Choose folder…* or *Choose file…*, *Preview import*, then *Import*
+- **Trigger:** *Folder of images…* or *Annotation file…*; the preview comes by itself; then *Import*
 - **Feedback:** *Reading the files* and *Importing* with n of m and *Cancel* in the header; a report with counts, the mapping of classes and messages
 - **Transient state:** The preview; changed settings say *Preview again*
 - **Result:** The samples are in the draft and the report says what was imported
@@ -1548,9 +1592,9 @@ Made from [interactions.json](interactions.json), never edited by hand.
 
 - **Workspace:** datasets
 - **Preconditions:** The draft is shown; partitions that are not locked exist
-- **Trigger:** Method, shares, *Preview split*, then *Apply split* in Set up › Partitions
-- **Feedback:** A table *Preview: nothing has changed* with samples, requested shares and strata; then *Split applied*; *Dividing* in the header
-- **Transient state:** The preview; changed settings say *Preview again*
+- **Trigger:** *A fifth*, *A quarter* or *A third*, then *Divide*, in Set up; method and all shares in *More about dividing*
+- **Feedback:** Per class how many are kept, as soon as a share is chosen; in the full form a table with requested shares and strata
+- **Transient state:** The preview; it follows the settings
 - **Result:** Samples are in partitions; groups stay together
 - **Validation:** *Apply split* waits for a current preview; locked partitions are left out; the service refuses impossible shares
 - **Commit:** Service: `data_ask` `preview_split`, then `split` as long work
@@ -1561,7 +1605,117 @@ Made from [interactions.json](interactions.json), never edited by hand.
 - **Keyboard:** Tab and Enter
 - **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
 - **Performance target:** None stated
-- **Verification:** No test presses the split yet; src/lib/data/data.test.ts covers locking and leakage
+- **Verification:** src/lib/data/tabs.test.ts, src/lib/data/data.test.ts
+- **Review:** none
+
+## Say what a picture is
+
+`dataset.label.key`
+
+- **Workspace:** datasets
+- **Preconditions:** The draft is shown, a class for the whole part exists, the partition of the picture is not locked
+- **Trigger:** 1 to 9, or a press on the class; 0 takes the label off; with several selected, for all of them
+- **Feedback:** The next picture without a label is in front at once
+- **Transient state:** None
+- **Result:** The picture has the label; where one is allowed, only that one
+- **Validation:** The service refuses a locked partition
+- **Commit:** One edit of the dataset, one undo step
+- **Completion:** The rows are read again and the counts follow
+- **Cancellation:** 0, the same key again, or undo
+- **Failure:** The error bar; the picture that was labelled is in front again
+- **Undo:** yes
+- **Keyboard:** 1 to 9, 0, arrows, R, E
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated; not measured
+- **Verification:** src/lib/data/tabs.test.ts; e2e/dataset-studio.mjs
+- **Review:** none
+
+## Let something suggest labels
+
+`dataset.suggest`
+
+- **Workspace:** datasets
+- **Preconditions:** The draft is shown and there are pictures
+- **Trigger:** *Suggest labels*, then a source
+- **Feedback:** Each source says what it would suggest and for how many, or why it cannot; then how many suggestions on how many pictures
+- **Transient state:** What was found, until it is stored or discarded
+- **Result:** Suggestions on the pictures, dashed; none is a label
+- **Validation:** What is missing is asked in its place; locked partitions are left out
+- **Commit:** Service: `propose` or `propose_alike` with `apply`, one undo step
+- **Completion:** The pictures show what is suggested
+- **Cancellation:** Escape, *Discard*, or *Cancel* in the header while it runs
+- **Failure:** The source says why it cannot; the error bar
+- **Undo:** yes
+- **Keyboard:** Tab and Enter; Enter stores what was found, Escape discards it
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** src/lib/data/tabs.test.ts; e2e/dataset-studio.mjs
+- **Review:** none
+
+## Take or strike a suggested label, and accept the rest
+
+`dataset.suggestion.decide`
+
+- **Workspace:** datasets
+- **Preconditions:** The draft is shown and a label is suggested
+- **Trigger:** A or X, or the two buttons on the picture; Enter or *Accept n* for the rest
+- **Feedback:** The dashed frame goes; the count of the rest follows
+- **Transient state:** None
+- **Result:** Taken, it is a label; struck, it is none; the rest are labels
+- **Validation:** Only a person may accept
+- **Commit:** One edit each; the rest is one edit for all classes, one undo step
+- **Completion:** The rows are read again
+- **Cancellation:** Undo
+- **Failure:** The error bar
+- **Undo:** yes
+- **Keyboard:** A, X, Enter
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** src/lib/data/tabs.test.ts
+- **Review:** none
+
+## See what is wrong with the dataset
+
+`dataset.check`
+
+- **Workspace:** datasets
+- **Preconditions:** There are pictures
+- **Trigger:** *Check*, or *Look again*
+- **Feedback:** *Looking through the dataset* with *Cancel* in the header; findings appear as they are made
+- **Transient state:** The findings; after a change they say that they are out of date
+- **Result:** What there is to look at with its pictures and a way to put it right; what was not found; what could not be looked at and why
+- **Validation:** None
+- **Commit:** None: looking changes nothing; a fix that changes something is one edit
+- **Completion:** How many things there are to look at, also on the tab
+- **Cancellation:** *Cancel* in the header; nothing begins again by itself
+- **Failure:** The check that failed says why, the others go on
+- **Undo:** no
+- **Keyboard:** Tab and Enter
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** src/lib/data/tabs.test.ts; e2e/dataset-studio.mjs
+- **Review:** none
+
+## Set something that is needed less often
+
+`dataset.option`
+
+- **Workspace:** datasets
+- **Preconditions:** A dataset is open
+- **Trigger:** A press on the group, then on the line of the option; or its name in the command palette
+- **Feedback:** The line says what is set and has a mark when it is not as it started; the group counts the marks
+- **Transient state:** The open line; one at a time
+- **Result:** What the option says under its form: kept for the next time, a change of the dataset, or only what is shown
+- **Validation:** As its form says
+- **Commit:** As its form says
+- **Completion:** The line says what is set now
+- **Cancellation:** Escape closes it and leaves the focus on its line; the mark or *As it started* takes it back
+- **Failure:** The error bar
+- **Undo:** Where it changes the dataset
+- **Keyboard:** Enter or Space, Escape
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** src/lib/data/tabs.test.ts, which opens every option
 - **Review:** none
 
 ## Add, rename or remove a class of the annotations
@@ -1570,7 +1724,7 @@ Made from [interactions.json](interactions.json), never edited by hand.
 
 - **Workspace:** datasets
 - **Preconditions:** The draft is shown
-- **Trigger:** A name and a role, *Add*; the chosen class in its editor; *Remove*
+- **Trigger:** A name and a role, *Add class*; a press on a class for its full form; its cross to take it away
 - **Feedback:** The new row is chosen; removing a class in use asks what becomes of its annotations
 - **Transient state:** The question of what becomes of the annotations
 - **Result:** The schema is changed; a renamed class keeps its identifier
@@ -1583,7 +1737,7 @@ Made from [interactions.json](interactions.json), never edited by hand.
 - **Keyboard:** Enter in the form; Ctrl Z and Ctrl Y in the dataset
 - **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
 - **Performance target:** None stated
-- **Verification:** src/lib/data/data.test.ts; e2e/dataset-studio.mjs
+- **Verification:** src/lib/data/data.test.ts, src/lib/data/tabs.test.ts; e2e/dataset-studio.mjs
 - **Review:** none
 
 ## See only the samples that match words or conditions

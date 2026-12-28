@@ -17,7 +17,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use ov_core::{
-    CancellationToken, InterfaceId, Literal, Registry, Resources, SubgraphId, VariableId,
+    CancellationToken, InterfaceId, Literal, NodeId, Registry, Resources, SubgraphId, VariableId,
 };
 use ov_engine::{
     Budget, EffectPolicy, Graph, NodeInstance, NodeKind, RecordedOutput, Recording,
@@ -28,6 +28,7 @@ use serde::{Deserialize, Serialize};
 use crate::compare::{
     Change, ChangeKind, ChangedPart, Impact, WorkflowComparison, compare_workflows, impact,
 };
+use crate::difference::{NodeDifference, NodeFacts, compare_nodes, compare_outputs};
 use crate::edit::EditCommand;
 use crate::patch::{Patch, PatchError, PatchOutcome, ValidationPolicy};
 use crate::session::{RunRequest, Session, SessionError};
@@ -63,6 +64,14 @@ pub struct ExperimentRun {
     /// Nodes with effects ran, on what the experiment was given to simulate.
     pub simulated_effects: bool,
     pub outputs: BTreeMap<InterfaceId, RecordedOutput>,
+    /// What each node did and made, described. Absent in runs of experiments
+    /// written before this was kept.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[cfg_attr(
+        feature = "ts",
+        ts(as = "Option<BTreeMap<NodeId, NodeFacts>>", optional)
+    )]
+    pub nodes: BTreeMap<NodeId, NodeFacts>,
     /// The files the run read (images, models, calibrations), as the
     /// workflow names them, with their size and hash after the run. Absent
     /// in runs of experiments written before this was kept.
@@ -96,6 +105,10 @@ pub struct RunComparison {
     /// Outputs that are not equal.
     pub differing: Vec<OutputDifference>,
     pub equal: Vec<InterfaceId>,
+    /// Every node of either workflow. Empty when one of the runs was kept
+    /// before nodes were (`nodes_known`).
+    pub nodes: Vec<NodeDifference>,
+    pub nodes_known: bool,
     /// They had the same inputs and variables; otherwise a difference may
     /// come from those.
     pub same_configuration: bool,
@@ -322,6 +335,7 @@ impl Experiment {
         let Some(recording) = outcome.recording() else {
             return Err(SessionError::Superseded);
         };
+        let nodes = outcome.node_facts();
         if side == Side::Experiment {
             self.session.finish_run(outcome)?;
         }
@@ -335,6 +349,7 @@ impl Experiment {
             duration_ns: recording.duration_ns,
             simulated_effects: self.simulated,
             outputs: recording.outputs.clone(),
+            nodes,
             files: recording.files.clone(),
         };
         self.runs.push(run.clone());
@@ -345,38 +360,23 @@ impl Experiment {
     pub fn compare(&self, first: u32, second: u32) -> Option<RunComparison> {
         let find = |number| self.runs.iter().find(|run| run.number == number);
         let (a, b) = (find(first)?, find(second)?);
-        let mut comparison = RunComparison {
+        let (differing, equal) = compare_outputs(&a.outputs, &b.outputs);
+        // A workflow that ran has nodes, or it has nothing to compare.
+        let nodes_known = !a.nodes.is_empty() && !b.nodes.is_empty();
+        Some(RunComparison {
             first,
             second,
             statuses: (a.status.clone(), b.status.clone()),
-            differing: Vec::new(),
-            equal: Vec::new(),
-            same_configuration: a.inputs == b.inputs && a.variables == b.variables,
-        };
-        let ids: BTreeSet<_> = a.outputs.keys().chain(b.outputs.keys()).collect();
-        for id in ids {
-            let (before, after) = (a.outputs.get(id), b.outputs.get(id));
-            let key = |output: Option<&RecordedOutput>| {
-                let output = output?;
-                let value = output.value.as_ref().map(|v| v.key.clone());
-                Some((output.validity.clone(), value))
-            };
-            let unknown = |output: Option<&RecordedOutput>| {
-                (output.and_then(|o| o.value.as_ref())).is_some_and(|v| v.key.is_none())
-            };
-            let certain = !unknown(before) && !unknown(after);
-            if certain && key(before) == key(after) {
-                comparison.equal.push(id.clone());
+            differing,
+            equal,
+            nodes: if nodes_known {
+                compare_nodes(&a.nodes, &b.nodes, &BTreeSet::new())
             } else {
-                comparison.differing.push(OutputDifference {
-                    output: id.clone(),
-                    before: before.cloned(),
-                    after: after.cloned(),
-                    certain,
-                });
-            }
-        }
-        Some(comparison)
+                Vec::new()
+            },
+            nodes_known,
+            same_configuration: a.inputs == b.inputs && a.variables == b.variables,
+        })
     }
 
     /// What can be taken over into `document` as it is now.

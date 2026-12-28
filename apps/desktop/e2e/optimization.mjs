@@ -99,6 +99,7 @@ await scenario(
     await there('dataset-studio');
     answer(dataset);
     await click('data-open');
+    await click('data-tab-samples');
     await has('data-total', String(VAL + TEST));
     await click('data-tab-evaluate');
     await click('study-e0001');

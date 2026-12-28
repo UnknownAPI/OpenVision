@@ -6,10 +6,6 @@
   import { Select } from '$lib/components/ui/select';
   import type { Partition } from '$lib/bindings/data/Partition';
   import type { PartitionRole } from '$lib/bindings/data/PartitionRole';
-  import type { SplitMethod } from '$lib/bindings/data/SplitMethod';
-  import type { SplitReport } from '$lib/bindings/data/SplitReport';
-  import type { SplitRequest } from '$lib/bindings/data/SplitRequest';
-  import type { Loose } from '$lib/backend/data';
   import { Button } from '$lib/components/ui/button';
   import { Section } from '$lib/components/ui/section';
   import type { DataModel } from '$lib/state/data.svelte';
@@ -17,9 +13,13 @@
   import Findings from './Findings.svelte';
   import { identifier, titled, words } from './show';
 
-  let { data }: { data: DataModel } = $props();
+  let { data, part }: { data: DataModel; part: 'partitions' | 'split' | 'leakage' } = $props();
   const header = $derived(data.overview!.header);
-  const open = $derived(header.partitions.filter((p) => !p.locked));
+  const form = $derived(data.forms.split);
+  const now = $derived(form.set.now);
+  const split = $derived(form.found);
+  const current = $derived(form.current(data.query));
+  const leakage = $derived(data.reports.leakage?.found ?? null);
   const ROLES: PartitionRole[] = ['training', 'validation', 'test', 'reference', 'calibration', 'development', 'custom'];
   const fields = $derived(header.fields.map((f) => ({ id: `field:${f.id}`, name: f.name })));
 
@@ -35,53 +35,14 @@
     }
   }
 
-  let method = $state<SplitMethod['method']>('stratified');
-  let seed = $state(1);
-  let by = $state('class');
-  let time = $state('added');
-  let shares = $state<Record<string, number>>({ train: 70, validation: 15, test: 15 });
-  let together = $state<string[]>([]);
-  let reassign = $state(false);
-  let split = $state.raw<{ report: SplitReport; done: boolean; of: string } | null>(null);
-  /** Only what was shown may be done: a changed setting asks to look again. */
-  const current = $derived(split !== null && !split.done && split.of === JSON.stringify(request()));
-  function request(): Loose<SplitRequest> {
-    return {
-      query: data.query as Loose<typeof data.query>,
-      shares: open.filter((p) => (shares[p.id] ?? 0) > 0).map((p) => ({ partition: p.id, share: shares[p.id]! })),
-      method: method === 'stratified' ? { method, seed, by: [by] } : method === 'temporal' ? { method, by: time } : { method: 'random', seed },
-      together,
-      reassign,
-    };
-  }
-  async function divide(apply: boolean): Promise<void> {
-    const of = JSON.stringify(request());
-    if (apply) {
-      const made = await data.long('Dividing', { op: 'split', ...request() });
-      if (made) split = { report: made.report, done: true, of };
-      if (made) await data.refresh();
-    } else {
-      const made = await data.answer({ op: 'preview_split', ...request() });
-      if (made) split = { report: made.report, done: false, of };
-    }
-  }
-
   async function remove(p: Partition): Promise<void> {
     if (await data.app.backend.confirm(`Delete the partition “${p.name}”? Its samples stay in the dataset, unassigned. You can undo this.`, { action: 'Delete partition', danger: true })) await data.edit({ edit: 'remove_partition', partition: p.id });
   }
 
-  const whole = $derived(open.reduce((sum, p) => sum + (shares[p.id] ?? 0), 0));
-  const part = (id: string) => (whole > 0 ? (100 * (shares[id] ?? 0)) / whole : 0);
-
-  let near = $state(true);
-  // Kept by the model: it stays while one looks at the samples behind it.
-  const leakage = $derived(data.reports.leakage?.found ?? null);
-  async function look(): Promise<void> {
-    data.report('leakage', await data.long('Looking for leakage', { op: 'leakage', ...(near ? { near: {} } : {}), apart: together, analyzers: {} }));
-  }
 </script>
 
 <div class="flex max-w-3xl flex-col gap-3" data-testid="setup-partitions-view">
+  {#if part === 'partitions'}
   <Section title="Partitions" summary="{header.partitions.length} partitions">
     <table class="w-full text-left">
       <thead class="text-2xs text-muted-foreground"><tr><th class="py-1 font-normal">Name</th><th class="px-2 font-normal">Purpose</th><th class="px-2 font-normal">Used for</th><th></th></tr></thead>
@@ -136,40 +97,40 @@
     </form>
   {/if}
   </Section>
-
-  {#if data.draft}
+  {:else if part === 'split'}
     <Section title="Split samples" summary="{data.total} samples match the current filter" note="Samples of one group, derived samples and duplicate images always stay in the same partition.">
       <div class="ov-row">
         <span>Method</span>
         <div class="flex flex-wrap items-center gap-2">
           <div class="ov-pick" role="group" aria-label="Method" data-testid="split-method">
             {#each [['random', 'Random', ''], ['stratified', 'Stratified', 'Keeps the distribution of a variable similar in every partition'], ['temporal', 'By time', 'Older samples first, newer samples last']] as const as [m, title, about] (m)}
-              <button type="button" aria-pressed={method === m} title={about} onclick={() => (method = m)} data-testid="split-method-{m}">{title}</button>
+              <button type="button" aria-pressed={now.method === m} title={about} onclick={() => (now.method = m)} data-testid="split-method-{m}">{title}</button>
             {/each}
           </div>
-          {#if method === 'stratified'}<Select bind:value={by} aria-label="Stratified by"><option value="class">By class</option>{#each fields as f (f.id)}<option value={f.id}>By {f.name}</option>{/each}</Select>{/if}
-          {#if method === 'temporal'}<Select bind:value={time} aria-label="Time field"><option value="added">Import time</option>{#each header.fields.filter((f) => f.kind === 'timestamp') as f (f.id)}<option value="field:{f.id}">{f.name}</option>{/each}</Select>{/if}
+          {#if now.method === 'stratified'}<Select bind:value={now.by} aria-label="Stratified by"><option value="class">By class</option>{#each fields as f (f.id)}<option value={f.id}>By {f.name}</option>{/each}</Select>{/if}
+          {#if now.method === 'temporal'}<Select bind:value={now.time} aria-label="Time field"><option value="added">Import time</option>{#each header.fields.filter((f) => f.kind === 'timestamp') as f (f.id)}<option value="field:{f.id}">{f.name}</option>{/each}</Select>{/if}
         </div>
       </div>
-      {#each open as p (p.id)}
+      {#each form.open as p (p.id)}
         <div class="ov-row">
           <span>{p.name}</span>
           <div class="flex items-center gap-3">
-            <NumberField min={0} class="w-20" label="Share of {p.name}" value={shares[p.id] ?? 0} onchange={(n) => (shares[p.id] = n)} testid="share-{p.id}" />
-            <span class="h-1 min-w-0 flex-1 rounded-full bg-muted" aria-hidden="true"><span class="block h-full rounded-full bg-primary" style:width="{part(p.id)}%"></span></span>
-            <span class="w-10 text-right text-muted-foreground tabular-nums">{Math.round(part(p.id))} %</span>
+            <NumberField min={0} class="w-20" label="Share of {p.name}" value={now.shares[p.id] ?? 0} onchange={(n) => (now.shares[p.id] = n)} testid="share-{p.id}" />
+            <span class="h-1 min-w-0 flex-1 rounded-full bg-muted" aria-hidden="true"><span class="block h-full rounded-full bg-primary" style:width="{form.part(p.id)}%"></span></span>
+            <span class="w-10 text-right text-muted-foreground tabular-nums">{Math.round(form.part(p.id))} %</span>
           </div>
         </div>
       {/each}
       {#if fields.length > 0}
-        <div class="ov-row" title="Samples with the same value stay in one partition"><span>Keep together</span><div class="flex flex-wrap gap-1">{#each fields as f (f.id)}<button type="button" class="ov-chip" aria-pressed={together.includes(f.id)} onclick={() => (together = together.includes(f.id) ? together.filter((x) => x !== f.id) : [...together, f.id])}>{f.name}</button>{/each}</div></div>
+        <div class="ov-row" title="Samples with the same value stay in one partition"><span>Keep together</span><div class="flex flex-wrap gap-1">{#each fields as f (f.id)}<button type="button" class="ov-chip" aria-pressed={now.together.includes(f.id)} onclick={() => (now.together = now.together.includes(f.id) ? now.together.filter((x) => x !== f.id) : [...now.together, f.id])}>{f.name}</button>{/each}</div></div>
       {/if}
-      {#if method !== 'temporal'}<div class="ov-row" title="The same seed repeats the same split"><span>Random seed</span><NumberField whole class="w-20" label="Random seed" bind:value={seed} testid="split-seed" /></div>{/if}
-      <label class="flex items-center gap-1.5 py-1"><input type="checkbox" bind:checked={reassign} />Reassign samples that already have a partition</label>
+      {#if now.method !== 'temporal'}<div class="ov-row" title="The same seed repeats the same split"><span>Random seed</span><NumberField whole class="w-20" label="Random seed" bind:value={now.seed} testid="split-seed" /></div>{/if}
+      <label class="flex items-center gap-1.5 py-1"><input type="checkbox" bind:checked={now.reassign} />Reassign samples that already have a partition</label>
       <div class="flex gap-2">
-        <Button size="xs" variant="outline" onclick={() => divide(false)} data-testid="split-preview">Preview split</Button>
-        <Button size="xs" disabled={!current || data.busy !== null} title={current ? '' : 'Preview the split first'} onclick={() => divide(true)} data-testid="split-do">Apply split</Button>
+        <Button size="xs" variant="outline" onclick={() => form.preview(data.query)} data-testid="split-preview">Preview split</Button>
+        <Button size="xs" disabled={!current || data.busy !== null || !data.draft} title={current ? '' : 'Preview the split first'} onclick={() => form.divide(data.query)} data-testid="split-do">Apply split</Button>
       </div>
+      {#if form.refused}<p class="text-destructive" role="alert">{form.refused}</p>{/if}
       {#if split}
         {@const r = split.report}
         {@const names = Object.keys(r.counts)}
@@ -181,11 +142,10 @@
         </div>
       {/if}
     </Section>
-  {/if}
-
+  {:else}
   <Section title="Data leakage" note="Finds images, groups and near-duplicates that occur in more than one partition and would make evaluation results too good.">
-    <label class="flex items-center gap-1.5"><input type="checkbox" bind:checked={near} />Include near-duplicates</label>
-    <Button class="self-start" size="xs" disabled={data.busy !== null} onclick={look} data-testid="leakage-do">Check for leakage</Button>
+    <label class="flex items-center gap-1.5"><input type="checkbox" bind:checked={now.near} />Include near-duplicates</label>
+    <Button class="self-start" size="xs" disabled={data.busy !== null} onclick={() => form.leakage()} data-testid="leakage-do">Check for leakage</Button>
     {#if leakage}
       {#if data.reports.leakage!.of !== data.overview!.revision}<p class="text-warning" data-testid="leakage-earlier">Out of date: the dataset has changed. Check again.</p>{/if}
       <Findings {data} findings={leakage.findings} empty="No leakage found by these checks." />
@@ -193,4 +153,5 @@
       <p class="text-muted-foreground" data-testid="leakage-not">Not checked: {leakage.not_looked_at.join('; ')}.</p>
     {/if}
   </Section>
+  {/if}
 </div>

@@ -98,6 +98,44 @@ fn finder(threshold: u32) -> Value {
 }
 
 #[test]
+fn what_looks_like_a_labelled_picture_is_proposed_its_label() {
+    let d = Desk::new("alike");
+    // Two kinds, told apart at a glance; the last of each has no label yet.
+    d.picture("a.pgm", &[(4, 4)]);
+    d.picture("b.pgm", &[(24, 16)]);
+    d.picture("c.pgm", &[(4, 4)]);
+    d.picture("d.pgm", &[(24, 16)]);
+    d.yes(&["data", "create", "plates", "--name", "Plates"]);
+    d.yes(&["data", "import", "plates", "pictures"]);
+    let edits = json!({"edit": "batch", "summary": "labels", "edits": [
+        {"edit": "set_schema", "schema": {"version": 1, "classes": [
+            {"id": "left", "name": "Left", "role": "label"},
+            {"id": "right", "name": "Right", "role": "label"}]}},
+        {"edit": "label", "samples": ["s000001"], "class": "left", "present": true},
+        {"edit": "label", "samples": ["s000002"], "class": "right", "present": true}]});
+    d.yes(&["data", "edit", "plates", &d.file("edits.json", &edits)]);
+
+    let before = d.yes(&["data", "info", "plates"])["revision"].clone();
+    let ask = |apply: bool| {
+        json!({"op": "propose_alike", "request": {"neighbours": 1}, "apply": apply}).to_string()
+    };
+    let would = d.yes(&["data", "do", "plates", &ask(false)]);
+    assert_eq!(would["proposal"]["annotations"], 2, "{would}");
+    assert_eq!(d.yes(&["data", "info", "plates"])["revision"], before);
+
+    d.yes(&["data", "do", "plates", &ask(true)]);
+    for (id, class) in [("s000003", "left"), ("s000004", "right")] {
+        let sample = d.yes(&["data", "show", "plates", id]);
+        let made = &sample["annotations"][0];
+        assert_eq!(
+            (&made["class"], &made["state"]),
+            (&json!(class), &json!("proposed")),
+            "{sample}"
+        );
+    }
+}
+
+#[test]
 fn from_pictures_to_a_judged_evaluation() {
     let d = Desk::new("flow");
     d.picture("a.pgm", &[(4, 4)]);

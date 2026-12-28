@@ -217,7 +217,7 @@ impl RankedScores {
             }
             None => {
                 let all = (self.positives + self.negatives) as f64;
-                (all > 0.0).then(|| self.positives as f64 / all)
+                (all > 0.0).then_some(self.positives as f64 / all)
             }
         };
         Ok(thresholds

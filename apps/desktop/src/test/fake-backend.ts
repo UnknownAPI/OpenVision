@@ -35,6 +35,7 @@ import type { Breakpoint } from '$lib/bindings/Breakpoint';
 import type { DebugSettings } from '$lib/bindings/DebugSettings';
 import type { Patch } from '$lib/bindings/data/Patch';
 import type { PreviewRequest } from '$lib/bindings/PreviewRequest';
+import type { LastChange } from '$lib/bindings/LastChange';
 import type { PreviewView } from '$lib/bindings/PreviewView';
 import type { WatchView } from '$lib/bindings/WatchView';
 import type { ExpressionAnswer } from '$lib/bindings/ExpressionAnswer';
@@ -105,6 +106,8 @@ import subgraphsRunJson from './fixtures/subgraphs-run.json';
 import expressionChecksJson from './fixtures/expression-checks.json';
 import expressionsDocumentJson from './fixtures/expressions-document.json';
 import documentChangesJson from './fixtures/document-changes.json';
+import lastChangeJson from './fixtures/last-change.json';
+import previewExactJson from './fixtures/preview-exact.json';
 import insertionOfferJson from './fixtures/insertion-offer.json';
 import emptyDocumentJson from './fixtures/empty-document.json';
 import failedRunJson from './fixtures/failed-run.json';
@@ -125,6 +128,10 @@ export const fixtures = {
   /** An Invert taken to the foreground-ratio example. */
   /** Three edits of that example. */
   documentChanges: () => clone<DocumentChanges>(documentChangesJson),
+  /** The change that led to `run`: the threshold was 250, and an input gives it now. */
+  lastChange: () => clone<LastChange>(lastChangeJson),
+  /** A look at `document` with a threshold of 250, compared with `run`. */
+  previewExact: () => clone<PreviewView>(previewExactJson),
   insertionOffer: () => clone<InsertionOffer>(insertionOfferJson),
   emptyDocument: () => clone<DocumentState>(emptyDocumentJson),
   brokenDocument: () => clone<DocumentState>(brokenDocumentJson),
@@ -301,6 +308,8 @@ export class FakeBackend implements Backend {
       }
       const next = structuredClone(this.doc);
       next.results_revision = next.revision += 1;
+      // Which nodes a change reaches is the backend's to know: here, every one.
+      if (this.run) next.waiting = Object.keys(next.workflow.nodes);
       next.dirty = true;
       next.can_undo = true;
       this.onEdit?.(next, command);
@@ -317,6 +326,8 @@ export class FakeBackend implements Backend {
       }
       const next = structuredClone(this.doc);
       next.results_revision = next.revision += 1;
+      // Which nodes a change reaches is the backend's to know: here, every one.
+      if (this.run) next.waiting = Object.keys(next.workflow.nodes);
       next.dirty = true;
       next.can_undo = true;
       for (const command of commands) this.onEdit?.(next, command);
@@ -506,6 +517,9 @@ export class FakeBackend implements Backend {
       return this.onPreview(request);
     }).then((view) => view);
   cancelPreview = () => this.#answer('cancelPreview', [], () => undefined);
+  /** What `lastChange` answers. Tests may hold an answer back. */
+  onLastChange: (() => LastChange | null | Promise<LastChange | null>) | null = null;
+  lastChange = () => this.#answer('lastChange', [], () => this.onLastChange?.() ?? null).then((change) => change);
   applyPatch = (patch: Patch) => this.#answer('applyPatch', [patch], () => (this.doc = { ...this.doc, revision: this.doc.revision + 1, dirty: true, can_undo: true }));
   /** Answers of the operations on files, of a profile and of a recording. */
   files: Partial<WorkbenchAnswers> = { tasks: { tasks: [], active: 0, waiting: 0 } };

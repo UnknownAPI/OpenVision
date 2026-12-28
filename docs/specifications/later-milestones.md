@@ -245,6 +245,19 @@ The redesigned workbench, between M9 and M9.5. Two documents belong to it:
   workspaces, live previews, background tasks, learning. 120 criteria of its
   own.
 
+## 9.4 — live workflow and integrated dataset
+
+Between M9.25 and M9.5 (the owner's decision of 2026-12-21):
+[m9.4-live-workflow-and-dataset.md](m9.4-live-workflow-and-dataset.md), written
+by the implementer, reviewed by the owner and begun on 2026-12-22. The
+graph shows what a change does, on the picture in view and over a dataset,
+before it is made; a workflow is opened with a dataset and its labels; a model
+is taught from what a node gives; the tabs of the Dataset Studio follow the
+work, with every option they have. Its foundations are headless first:
+the difference of two runs, a sweep, the open document over a dataset, the
+stand-in for a node, training data from a node output. In the window the
+Dataset Studio's Set up, Label and Check come first.
+
 ## 9.5 — embedded multimodal AI engineering assistant
 
 A provider-neutral model interface with providers as extensions; a

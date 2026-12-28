@@ -16,7 +16,7 @@ use ov_core::data::{
 };
 use ov_core::{Image, Registry};
 use ov_data::{
-    AgreementReport, AgreementRequest, Applied, AssistRequest, AssociationReport,
+    AgreementReport, AgreementRequest, AlikeRequest, Applied, AssistRequest, AssociationReport,
     AssociationRequest, Author, CheckReport, CheckRequest, Comparison, DataEdit, Dataset,
     DistributionRequest, DuplicateReport, DuplicateRequest, ExploreReport, ExploreRequest,
     ExportRequest, Exported, FreezeRequest, Header, ImportReport, ImportRequest, IntegrityReport,
@@ -415,6 +415,20 @@ operations! {
     } -> Proposed,
         r#"{"op": "propagate", "request": {"from": "s000001", "to": {}, "carrier": {"by": "matrix", "matrix": [1, 0, 5, 0, 1, 0, 0, 0, 1]}}, "apply": true}"#,
         "Carries annotations of one sample to others by a transform.";
+    propose_alike ProposeAlike {
+        /// For vectors of a workflow's output.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        workflow: Option<WorkflowUse>,
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(as = "Option<AlikeRequest>", optional))]
+        request: AlikeRequest,
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        apply: bool,
+    } -> Proposed,
+        r#"{"op": "propose_alike", "request": {"neighbours": 5}, "apply": true}"#,
+        "Proposes for samples without a label the one most of the labelled samples that look most like them have.";
     carry Carry(CarryRequest) -> Carried,
         r#"{"op": "carry", "sample": "s000001", "class": "scratch", "shape": {"type": "std.rectangle", "value": {"center": {"x": 40, "y": 30, "frame": "image"}, "width": 20, "height": 10}}, "from": {"name": "load.image", "picture": {"width": 640, "height": 480, "frame": "image", "to_frame": {"a": 1, "b": 0, "c": 0, "d": 1, "tx": 0, "ty": 0}, "to_source": {"a": 1, "b": 0, "c": 0, "d": 1, "tx": 0, "ty": 0}, "source": 1}}, "assume": "same_pixels", "apply": true}"#,
         "Puts a shape drawn on another picture on a sample, as a proposal. Pictures nothing relates need an assumption, which is written down with it.";
@@ -540,12 +554,18 @@ impl Request {
                 apply: false,
                 ..
             }
+            | Self::ProposeAlike {
+                workflow: None,
+                apply: false,
+                ..
+            }
             | Self::Carry(CarryRequest { apply: false, .. })
             | Self::Resource { .. }
             | Self::Contributions {} => Needs::Read,
             Self::Explore { .. }
             | Self::Propose { apply: false, .. }
             | Self::Propagate { apply: false, .. }
+            | Self::ProposeAlike { apply: false, .. }
             | Self::Assist { .. } => Needs::Run,
             Self::Create { .. }
             | Self::Edit { .. }
@@ -560,6 +580,7 @@ impl Request {
             | Self::Split(_)
             | Self::Propose { .. }
             | Self::Propagate { .. }
+            | Self::ProposeAlike { .. }
             | Self::Carry(_)
             | Self::PrepareTraining(_)
             | Self::CreateStudy { .. }
@@ -586,7 +607,9 @@ impl Request {
             Self::Propose { workflow, .. } | Self::Assist { workflow, .. } => {
                 vec![(PathUse::Read, &mut workflow.path)]
             }
-            Self::Propagate { workflow, .. } | Self::Explore { workflow, .. } => workflow
+            Self::Propagate { workflow, .. }
+            | Self::ProposeAlike { workflow, .. }
+            | Self::Explore { workflow, .. } => workflow
                 .iter_mut()
                 .map(|w| (PathUse::Read, &mut w.path))
                 .collect(),
@@ -1067,6 +1090,16 @@ impl Desk {
                 let draft = read(&shared).draft();
                 let workflow = workflow.map(|w| self.workflow(&w)).transpose()?;
                 let made = draft.propagate(shapes, workflow.as_ref(), &request, watch)?;
+                self.proposed(&shared, revision, made, apply, by)
+            }
+            Request::ProposeAlike {
+                workflow,
+                request,
+                apply,
+            } => {
+                let draft = read(&shared).draft();
+                let workflow = workflow.map(|w| self.workflow(&w)).transpose()?;
+                let made = draft.alike(&request, workflow.as_ref(), watch)?;
                 self.proposed(&shared, revision, made, apply, by)
             }
             Request::Carry(r) => {

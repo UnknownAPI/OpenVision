@@ -16,7 +16,7 @@
   /** The command that waits for its keys, and what was pressed for it. */
   let waits = $state.raw<Command | null>(null);
   let pressed = $state<string | null>(null);
-  const wrong = $derived(waits && pressed ? unfit(pressed, waits.typing === true) : null);
+  const wrong = $derived(waits && pressed ? unfit(pressed, waits.typing === true, waits.end !== undefined) : null);
   const holder = $derived(waits && pressed ? keys.holder(pressed, all, waits) : null);
   const groups = $derived.by(() => {
     const wanted = query.trim().toLowerCase();

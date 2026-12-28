@@ -13,7 +13,7 @@
   import type { WorkflowChoice } from '$lib/state/workflow-choice.svelte';
   import { formatType, initialLiteral, type TypeMap } from '$lib/types';
 
-  let { data, choice, types, prompts = false, outputs = true }: { data: DataModel; choice: WorkflowChoice; types: TypeMap; prompts?: boolean; outputs?: boolean } = $props();
+  let { data, choice, types, prompts = false, outputs = true, part = null }: { data: DataModel; choice: WorkflowChoice; types: TypeMap; prompts?: boolean; outputs?: boolean; /** One part alone; everything when left out. */ part?: 'pick' | 'inputs' | 'variables' | 'outputs' | null } = $props();
   const header = $derived(data.overview!.header);
   const classes = $derived(header.schema.classes.filter((c) => !c.retired));
   const face = $derived(choice.face);
@@ -52,13 +52,16 @@
 </script>
 
 <div class="flex flex-col gap-1" data-testid="workflow-form">
+  {#if part === null || part === 'pick'}
   <div class="flex items-center gap-2">
     <Button size="xs" variant="outline" onclick={() => choice.pick()} data-testid="workflow-pick">Choose workflow…</Button>
     {#if choice.path}<span class="truncate font-medium" title={choice.path} data-testid="workflow-name">{face?.name || fileName(choice.path)}</span>{/if}
     {#if face?.uses_model}<span class="rounded-md bg-muted px-1.5 text-2xs text-muted-foreground">Uses a model</span>{/if}
   </div>
+  {/if}
   {#if face}
     {#each face.problems as p, i (i)}<p class="text-destructive" role="alert">{p}</p>{/each}
+    {#if part === null || part === 'inputs'}
     {#each face.inputs as input (input.id)}
       {@const now = choice.inputs[input.id]}
       <div class="ov-row" title="{input.description || input.id}\n{formatType(input.type, types)}">
@@ -78,8 +81,10 @@
         </div>
       </div>
     {/each}
-    {#if face.variables.length > 0}
-      <details>
+    {/if}
+    {#if part === 'variables' && face.variables.length === 0}<p class="text-muted-foreground">This workflow has no configuration variables.</p>{/if}
+    {#if (part === null || part === 'variables') && face.variables.length > 0}
+      <details open={part === 'variables'}>
         <summary class="py-1 text-muted-foreground">Configuration variables ({face.variables.length}{Object.keys(choice.variables).length > 0 ? `, ${Object.keys(choice.variables).length} modified` : ''})</summary>
         {#each face.variables as v (v.id)}
           <div class="ov-row" title={v.description}>
@@ -89,7 +94,7 @@
         {/each}
       </details>
     {/if}
-    {#if outputs}
+    {#if outputs && (part === null || part === 'outputs')}
       <h4 class="ov-heading mt-2" title="What each workflow output is stored as">Output mapping</h4>
       {#each face.outputs as output (output.id)}
         {@const now = choice.becomes[output.id]}
@@ -141,6 +146,6 @@
       {/each}
     {/if}
   {:else}
-    <p class="text-muted-foreground">Select a workflow with declared inputs and outputs.</p>
+    <p class="text-muted-foreground">{part === null || part === 'pick' ? 'Select a workflow with declared inputs and outputs.' : 'No workflow is chosen as the source yet.'}</p>
   {/if}
 </div>

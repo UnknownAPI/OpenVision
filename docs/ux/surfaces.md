@@ -18,7 +18,7 @@ changes of this table yet.
 | Parameters of extensions | no default, no way back | default named, modified only, search, reset | page, component | |
 | Results of studies, searches, trainings | conversational names of metrics | standard terms, verdict with value and limit | page, component | |
 | Partitions, versions, import, export, quality | cards of equal weight | the decision first | page, component | |
-| Proposals | three equal cards; a sample typed by its identifier; *Try it* | one column, what it applies to, sample found by name, what is missing | page, component | |
+| Set up, Label, Check of a dataset | *Proposals* and *Quality* asked for settings before they showed anything; *Set up* came after the tabs that need it | the order of the work, with what waits; steps, keys and a report that fills itself; 38 options folded beside what they belong to, each saying what is set (`data/options.ts`) | page with stand-in answers (light, dark, narrow, empty), component | to be read in CI; not tried by a person in the application |
 | Annotation | letters of the tools did nothing after a button was pressed (found by CI) | they hold in the whole view | component | to be read in CI |
 | Calibration and measurement studios | method options without default | rows with default and reset | page, component | |
 | Keys | *none*, *No keys* | *Assign*, *Remove shortcut* | page | |

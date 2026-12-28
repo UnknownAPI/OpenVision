@@ -20,17 +20,21 @@ const ONLY_HELD = ['Control', 'Shift', 'Alt', 'AltGraph', 'Meta', 'Dead', 'Proce
 /** Still only Ctrl, Shift or Alt is held: more is to come. */
 export const unfinished = (event: KeyboardEvent): boolean => ONLY_HELD.includes(event.key);
 
-/** Why a command cannot have these keys; null: it can. */
-export function unfit(keys: string, typing: boolean): string | null {
+/** Keys the picture has for its tools and its size: a command that is held may have any other letter. */
+const OF_THE_PICTURE = ['V', 'D', 'M', 'P', 'F'];
+
+/** Why a command cannot have these keys; null: it can. `held`: it lasts as long as its key. */
+export function unfit(keys: string, typing: boolean, held = false): string | null {
   const parts = keys.split('+');
   const key = keys.endsWith('++') ? '+' : parts.at(-1)!;
-  const held = keys.includes('Ctrl+') || keys.includes('Alt+');
+  const modified = keys.includes('Ctrl+') || keys.includes('Alt+');
   if (key === '') return 'That is no key.';
   if (keys === 'Alt+F4') return 'Alt F4 closes the window.';
-  if (['Escape', 'Enter', 'Tab', ' ', 'Backspace', 'Delete'].includes(key) && !held) return 'That key has its meaning everywhere already.';
-  if (key.startsWith('Arrow') && !held) return 'The arrow keys move what is chosen.';
-  if (/^F\d+$/.test(key) || held) return null;
+  if (['Escape', 'Enter', 'Tab', ' ', 'Backspace', 'Delete'].includes(key) && !modified) return 'That key has its meaning everywhere already.';
+  if (key.startsWith('Arrow') && !modified) return 'The arrow keys move what is chosen.';
+  if (/^F\d+$/.test(key) || modified) return null;
   if (typing) return 'This one works while one writes too: it needs Ctrl, Alt or a function key.';
+  if (held && /^[A-Z]$/.test(keys) && !OF_THE_PICTURE.includes(keys)) return null;
   if (!keys.startsWith('Shift+')) return 'A key by itself chooses a tool of the picture: hold Ctrl, Alt or Shift with it.';
   return null;
 }

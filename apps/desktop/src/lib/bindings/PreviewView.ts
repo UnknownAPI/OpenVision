@@ -6,6 +6,7 @@ import type { Overlay } from "./Overlay";
 import type { PortId } from "./PortId";
 import type { PreviewLevel } from "./PreviewLevel";
 import type { Reduction } from "./Reduction";
+import type { RunDifference } from "./RunDifference";
 
 /**
  * What a preview showed, and what that is worth.
@@ -46,6 +47,19 @@ drawn: { [key in PortId]: Array<Overlay> },
  * Nodes that ran, and those whose result was there already.
  */
 ran: number, reused: number, 
+/**
+ * Nodes that did not run because nothing that was asked for needs them.
+ */
+left_out: number, 
+/**
+ * Compared with what the document gave last, if that was asked for.
+ */
+difference?: RunDifference, 
+/**
+ * Why it was not compared although it was asked for:
+ * `no-current-result`, the document has not run as it is now.
+ */
+not_compared?: string, 
 /**
  * From the request to this, in nanoseconds.
  */

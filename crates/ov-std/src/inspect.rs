@@ -985,7 +985,7 @@ fn presence_of(
     }
     let expected = (w * h / pixel_area).max(1.0);
     let coverage = (n as f64 / expected).min(1.0);
-    let value = (n > 0).then(|| sum / n as f64);
+    let value = (n > 0).then_some(sum / n as f64);
     let state = match value {
         _ if coverage < min_coverage => "unknown",
         Some(v) if (range.0..=range.1).contains(&v) => "present",

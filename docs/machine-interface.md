@@ -106,7 +106,7 @@ and the MCP server give the same outputs for the same saved workflow.
 | `ov record run\|show\|events\|at\|again\|compare … --json` | `openvision.workbench.<operation>`: recorded runs ([recordings.md](recordings.md)). Exit 1: `run` when the inspection is invalid, `again` and `compare` when values differ |
 | `ov experiment <command> … --json` | the same service: experiments ([experiments.md](experiments.md)). Exit 1: `run` when the inspection is invalid, `promotion` when nothing can be taken over |
 | `ov preview <workflow> … --json` | `openvision.workbench.preview`; exit 1 when the run failed |
-| `ov compare <before> <after> --json` | `openvision.workbench.compare-workflows`, or `.compare-resources` for two resource files of one format ([projects.md](projects.md)); exit 1 when they differ in meaning |
+| `ov compare <before> <after> --json` | `openvision.workbench.compare-workflows`, or `.compare-resources` for two resource files of one format ([projects.md](projects.md)); exit 1 when they differ in meaning. With `--results`: `.compare-results`, both workflows run with the same values ([experiments.md](experiments.md#what-differs)); exit 1 when an output of the workflow differs |
 | `ov project find\|usage … --json` | files of a project and who uses them; exit 1 for `--problems` when there are some |
 | `ov reuse <workflow> --json`, `ov dependencies <workflow> <node> --json` | `openvision.workbench.reuse`, `.dependencies` ([performance.md](performance.md)) |
 | `ov tasks list\|show\|cancel <folder> … --json` | work that takes long, of every program ([tasks.md](tasks.md)) |

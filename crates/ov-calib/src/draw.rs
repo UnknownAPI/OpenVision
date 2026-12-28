@@ -583,7 +583,7 @@ pub fn simulate_surface(
         let q = undo(camera.normalise(p)).ok()?;
         let d = r * nalgebra::Vector3::new(q[0], q[1], 1.0);
         let t = -eye[2] / d[2];
-        (t > 0.0).then(|| [eye[0] + t * d[0], eye[1] + t * d[1]])
+        (t > 0.0).then_some([eye[0] + t * d[0], eye[1] + t * d[1]])
     };
     expose(surface, size, exposure, &at, cancel)
 }

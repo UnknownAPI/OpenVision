@@ -23,6 +23,7 @@ import type { NestedRun } from '$lib/bindings/NestedRun';
 import type { NodeReport } from '$lib/bindings/NodeReport';
 import type { Interface } from '$lib/bindings/Interface';
 import type { InterfaceSection } from '$lib/bindings/InterfaceSection';
+import type { Change } from '$lib/bindings/Change';
 import type { NodeTypes } from '$lib/bindings/NodeTypes';
 import type { BodyChoices } from '$lib/bindings/BodyChoices';
 import type { OperationBody } from '$lib/bindings/OperationBody';
@@ -41,8 +42,10 @@ import type { Capability } from '$lib/bindings/Capability';
 import type { Type } from '$lib/bindings/Type';
 import type { TypeVarId } from '$lib/bindings/TypeVarId';
 import type { ValueSummary } from '$lib/bindings/ValueSummary';
+import { sides } from '$lib/changes';
 import { formatConstant, formatValue } from '$lib/format';
 import { formatType, shapeOf, type TypeMap } from '$lib/types';
+import { notRunBecause, type NodeMark } from './marks';
 
 
 /**
@@ -177,8 +180,12 @@ export interface NodeView extends Record<string, unknown> {
   status: NodeStatus | null;
   durationNs: number | null;
   runError: NodeError | null;
-  /** The run shown is older than the current workflow. */
+  /** What is shown is from before a change that can reach the node. */
   stale: boolean;
+  /** What its values are, seen from a change; null: up to date, or what they were. */
+  mark?: NodeMark | null;
+  /** Why it did not run, if it did not. */
+  notRun: string | null;
   /** It is not as in what the document is compared with, while somebody looks at that; and at which inputs. */
   differs?: { how: 'new' | 'changed'; at: string[] } | null;
   /** Where breakpoints of the editor hold on this node. */
@@ -497,7 +504,9 @@ export function projectGraph(
         status: report?.status ?? null,
         durationNs: report && report.status !== 'skipped' ? report.duration_ns : null,
         runError: report?.error ?? null,
-        stale,
+        // Results a change cannot reach are what a run would give now.
+        stale: stale && (subgraph !== null || (doc.waiting ?? []).includes(nodeId)),
+        notRun: report?.status === 'skipped' ? notRunBecause(report.skipped) : null,
       },
     });
   }
@@ -582,6 +591,16 @@ export function soFar(node: NodeView, paused: PauseView, types: TypeMap): void {
     const view = values?.find((value) => value.port === port.id);
     return { ...port, value: view?.value ?? null, valueText: view ? formatValue(view.value, types) : '', hasImage: Boolean(view?.image), omitted: false };
   });
+}
+
+/** Inputs the changes gave another value show the one they had. */
+export function hadBefore(graph: Graph, changes: readonly Change[], scope: SubgraphId | null): void {
+  for (const change of changes) {
+    if (!change.port || (change.function ?? null) !== scope) continue;
+    const port = graph.nodes.find((node) => node.id === change.id)?.data.inputs.find((input) => input.id === change.port);
+    if (!port || (port.kind !== 'const' && port.kind !== 'default')) continue;
+    port.detail = change.before === undefined ? 'default' : (sides(change)[0]?.before ?? port.detail);
+  }
 }
 
 /** Further away than this nobody reads the ports: the nodes say their names instead, also the one in the hand. */

@@ -1406,6 +1406,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             debug_evaluate,
             workbench::preview,
             workbench::cancel_preview,
+            workbench::last_change,
             workbench::apply_patch,
             workbench::profile_workflow,
             workbench::record_workflow,

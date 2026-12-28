@@ -635,7 +635,7 @@ fn cost<'a>(b: &mut Builder<'a>, costs: &'a OutcomeCosts) {
                 let chosen = s.iter().filter_map(|i| per[*i]);
                 let chosen = chosen.filter(|(d, _)| wanted.is_none_or(|w| w == *d));
                 let (n, sum) = chosen.fold((0u64, 0.0), |(n, sum), (_, c)| (n + 1, sum + c));
-                (n > 0).then(|| sum / n as f64)
+                (n > 0).then_some(sum / n as f64)
             };
             let Some(share) = costs.defective_share else {
                 return of(None).map_or(Metric::undefined(reason::NO_ITEMS), Metric::Value);

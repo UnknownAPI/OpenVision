@@ -220,7 +220,11 @@ describe('projectGraph', () => {
     const doc = fixtures.document();
     const run = fixtures.run();
     run.revision = doc.revision - 1;
-    expect(find(projectGraph(doc, definitions(), run), 'load').stale).toBe(true);
+    doc.waiting = ['threshold'];
+    const graph = projectGraph(doc, definitions(), run);
+    expect(find(graph, 'threshold').stale).toBe(true);
+    // The change cannot reach it: a run would give the same.
+    expect(find(graph, 'load').stale).toBe(false);
   });
 });
 

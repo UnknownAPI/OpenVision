@@ -535,7 +535,7 @@ impl Objective {
                 let weight = |n: &str| weights.get(n).copied().unwrap_or(1.0);
                 let sum: f64 = numbers.iter().map(|(n, _)| weight(n)).sum();
                 let all: f64 = numbers.iter().map(|(n, v)| weight(n) * v).sum();
-                (sum > 0.0).then(|| all / sum)
+                (sum > 0.0).then_some(all / sum)
             }
         };
         let Some(value) = value.filter(|v| v.is_finite()) else {

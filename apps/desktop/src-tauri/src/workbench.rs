@@ -8,8 +8,8 @@ use ov_core::{CancellationToken, threads};
 use ov_data::Watch;
 use ov_engine::EffectPolicy;
 use ov_session::{
-    DocumentState, ErrorView, Experiment, ExpressionAnswer, Patch, PreviewRequest, PreviewView,
-    RunJob, RunRequest, Session, SessionError,
+    DocumentState, ErrorView, Experiment, ExpressionAnswer, LastChange, Patch, PreviewRequest,
+    PreviewView, RunJob, RunRequest, Session, SessionError,
 };
 use ov_workbench::{Downloads, ExperimentView, ProfileView, RecordingView, Request, Workbench};
 use serde_json::{Value, json};
@@ -46,6 +46,15 @@ pub fn preview(state: Doc, request: PreviewRequest) -> CommandResult<PreviewView
 #[tauri::command(async)]
 pub fn cancel_preview(state: Doc) {
     state.session().end_previews();
+}
+
+/// What the last change did to the results, with those from before it; nothing
+/// runs for it. `None` when there is nothing to compare, or the document moved
+/// on while it was compared, which happens without holding the session.
+#[tauri::command(async)]
+pub fn last_change(state: Doc) -> Option<LastChange> {
+    let job = state.session().begin_last_change()?;
+    job.compare()
 }
 
 /// Applies a patch as one change that can be undone. One made for another

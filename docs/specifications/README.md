@@ -22,4 +22,5 @@ fixed in the same change.
 | 9 — performance, execution and engineering optimisation | [m9-performance-execution-engineering-optimization.md](m9-performance-execution-engineering-optimization.md) | in progress |
 | 9.25 — integrated engineering experience (supplement) | [m9.25-integrated-engineering-experience.md](m9.25-integrated-engineering-experience.md) | planned |
 | 9.25 — UI/UX redesign, motion and product experience | [m9.25-ui-ux-product-experience.md](m9.25-ui-ux-product-experience.md) | planned; permanent rules in [../ux/README.md](../ux/README.md) |
+| 9.4 — live workflow and integrated dataset | [m9.4-live-workflow-and-dataset.md](m9.4-live-workflow-and-dataset.md) | written by the implementer, 2026-12-21; its decisions settled by the owner, who reviewed the text and tried the prototype by hand; begun 2026-12-22 |
 | 6 and later (revised 2026-12-13) | [later-milestones.md](later-milestones.md) | planned |

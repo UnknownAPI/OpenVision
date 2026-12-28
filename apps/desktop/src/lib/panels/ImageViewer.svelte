@@ -9,6 +9,7 @@
   // when the last run found one from its frame to the image's.
   import { Select } from '$lib/components/ui/select';
   import { onDestroy, untrack } from 'svelte';
+  import { withKeys } from '$lib/shell/commands';
   import LiveRun from '$lib/shell/LiveRun.svelte';
   import Columns2 from '@lucide/svelte/icons/columns-2';
   import Link from '@lucide/svelte/icons/link';
@@ -92,9 +93,17 @@
     model.pins.map((pin) => ({ key: `pin:${pin.info.handle}`, node: pin.label, port: '', info: pin.info, pinned: true })),
   );
 
-  /** While values are tried: the pictures of the run where the preview has others. */
+  /** While values are tried, and after a change: the pictures from before where there are others now. */
   const beforeEntries = $derived.by<Entry[]>(() => {
-    if (!model.trying.comparable || model.trying.before) return [];
+    const { last } = model.change;
+    if (!model.trying.comparable) {
+      if (last === null || model.change.before) return [];
+      const changed = new Set(last.difference.nodes.flatMap((n) => n.outputs.filter((o) => o.same !== 'same').map((o) => `${n.node}.${o.port}`)));
+      return runImages(last.before.run)
+        .filter((value) => changed.has(`${value.path}.${value.output.port}`))
+        .map((value) => ({ key: `before:${value.key}`, node: `${value.path} before`, port: value.port, info: value.info, pinned: false }));
+    }
+    if (model.trying.before) return [];
     const now = new Set(images.map((e) => e.info.handle));
     return runImages(model.run)
       .filter((value) => !now.has(value.info.handle))
@@ -113,6 +122,11 @@
     })),
   );
 
+  /** The picture shown is another than before the last change, or shows what was before it. */
+  const hasBefore = $derived(
+    model.change.last !== null && !model.trying.comparable && (model.change.before || beforeEntries.some((e) => current !== null && e.node === `${current.node} before` && e.port === current.port)),
+  );
+
   const current = $derived.by<Entry | null>(() => {
     const shownPause = pane === 'primary' ? pausedEntries.find((e) => e.key === model.debug.shownImage) : undefined;
     if (shownPause) return shownPause;
@@ -127,6 +141,8 @@
     if (pinned) return pinned;
     const selected = model.imageSelection;
     const match = selected && images.find((e) => e.node === selected.node && e.port === selected.port);
+    // Another picture is not what this one was before: it was not made then, or not kept.
+    if (selected && !match && model.change.runBefore !== null) return null;
     return match ?? images[0] ?? null;
   });
   /** Values are edited in the main pane, over an image of the last run only. */
@@ -2168,6 +2184,12 @@
           <button aria-pressed={!model.trying.before} title="Result with the current value" onclick={() => (model.trying.before = false)} data-testid="preview-after">Preview</button>
           {#if !model.comparing}<button aria-label="Side by side" title="Side by side" onclick={() => ((model.trying.before = false), (model.compareKey = null), (model.comparing = true))} data-testid="preview-beside"><Columns2 size={13} /></button>{/if}
         </div>
+      {:else if pane === 'primary' && hasBefore}
+        <div class="ov-float ov-switch" role="group" aria-label="Before or after the last change" data-testid="change-before-after">
+          <button aria-pressed={model.change.before} title={withKeys(model.shell, 'view.before', 'Results before the last change; hold the key to look')} onclick={() => model.change.hold(true)} data-testid="change-before">Before</button>
+          <button aria-pressed={!model.change.before} title="Results of the workflow as it is" onclick={() => model.change.hold(false)} data-testid="change-now">Now</button>
+          {#if !model.comparing}<button aria-label="Side by side" title="Side by side" onclick={() => (model.change.hold(false), (model.compareKey = null), (model.comparing = true))} data-testid="change-beside"><Columns2 size={13} /></button>{/if}
+        </div>
       {/if}
       <div class="row" class:middle={wide}>
         <ViewerTools
@@ -2195,7 +2217,7 @@
       <div class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-muted-foreground" role="status">Loading image…</div>
     {:else if !current}
       <div class="absolute inset-0 flex items-center justify-center p-3 text-center text-xs text-muted-foreground">
-        {model.run ? 'The last run produced no images.' : 'Run the workflow to see its images.'}
+        {model.change.runBefore ? 'There is no picture of it from before the change.' : model.run ? 'The last run produced no images.' : 'Run the workflow to see its images.'}
       </div>
     {/if}
   </div>
@@ -2232,6 +2254,7 @@
           >{model.trying.before ? 'before the change; ' : ''}preview{tried.reduction ? `, reduced ${Math.round(tried.reduction.factor * 10) / 10}×` : ', not a result'}</span
         >
       {/if}
+      {#if model.change.runBefore && !current.pinned}<span class="text-warning" data-testid="before-note">before the change</span>{/if}
       {#if model.runIsStale}<span class="text-warning">out of date</span>{/if}
       {#if shownRunOverlays.drawn.length + shownEdited.drawn.length > 0}
         <span data-testid="overlay-count">{shownRunOverlays.drawn.length + shownEdited.drawn.length} overlay{shownRunOverlays.drawn.length + shownEdited.drawn.length === 1 ? '' : 's'}</span>

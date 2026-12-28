@@ -6,11 +6,12 @@ use std::path::Path;
 use ov_core::Value;
 use ov_core::data::DataError;
 use ov_data::{Result, Watch, error};
-use ov_engine::{RecordingPolicy, content_hash};
+use ov_engine::{EffectPolicy, RecordingPolicy, content_hash};
 use ov_session::{
     Change, EditCommand, Experiment, ExperimentRun, Impact, Layout, LayoutLoad, Patch,
     PatchOutcome, PreviewRequest, PreviewView, ProjectIndex, Promotion, PromotionError, Reference,
-    Session, Side, WorkflowComparison, compare_workflows, impact, layout_path,
+    RunDifference, RunRequest, Session, Side, WorkflowComparison, compare_workflows, impact,
+    layout_path,
 };
 use ov_tasks::TaskFailure;
 use serde::Serialize;
@@ -115,6 +116,19 @@ impl ExperimentView {
     }
 }
 
+/// A run to compare with: nodes with effects are left out, and results are
+/// kept for what is run after it.
+fn run_without_effects(session: &mut Session, request: RunRequest) -> Result<()> {
+    let request = RunRequest {
+        reuse: true,
+        effects: EffectPolicy::Refuse,
+        ..request
+    };
+    let job = session.begin_run_with(&request).map_err(|e| refused(&e))?;
+    session.finish_run(job.execute()).map_err(|e| refused(&e))?;
+    Ok(())
+}
+
 fn promotion_refused(error: &PromotionError) -> DataError {
     DataError::new(error.code(), error.to_string())
 }
@@ -136,6 +150,17 @@ impl Workbench {
             (Some(asked), Some(most)) => Some(asked.min(most)),
             (asked, most) => asked.or(most),
         };
+        if request.compare {
+            // A file has no result yet to compare with: what it gives as it
+            // is, with the values of the preview.
+            let given = RunValues {
+                inputs: request.inputs.clone(),
+                variables: request.variables.clone(),
+            };
+            let mut plain = self.values(&given);
+            plain.budget.max_duration = request.max_ms.map(std::time::Duration::from_millis);
+            run_without_effects(&mut session, plain)?;
+        }
         let shown = request.node.clone();
         let view = session.preview(&request).map_err(|e| refused(&e))?;
         if let Some(to) = to {
@@ -150,6 +175,18 @@ impl Workbench {
             evidence::save_image(&Value::Image(image), to)?;
         }
         Ok(view)
+    }
+
+    pub(crate) fn compare_results(
+        &self,
+        before: &str,
+        after: &str,
+        values: &RunValues,
+    ) -> Result<RunDifference> {
+        let (mut first, mut second) = (self.open(before)?, self.open(after)?);
+        run_without_effects(&mut first, self.values(values))?;
+        run_without_effects(&mut second, self.values(values))?;
+        second.difference_from(&first).map_err(|e| refused(&e))
     }
 
     pub(crate) fn compare_workflows(&self, before: &str, after: &str) -> Result<Comparison> {

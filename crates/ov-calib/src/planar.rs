@@ -1573,7 +1573,7 @@ mod tests {
             for model in [PlanarModel::Projective, PlanarModel::Camera] {
                 let options = PlanarOptions {
                     camera: Some(l.clone()),
-                    disc: (radius > 0.0).then(|| Length::mm(2.0 * radius)),
+                    disc: (radius > 0.0).then_some(Length::mm(2.0 * radius)),
                     ..with(model)
                 };
                 let e = fit(&seen, &options).unwrap();

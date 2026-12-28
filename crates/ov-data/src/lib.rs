@@ -6,6 +6,7 @@
 //! The command line, agents and the desktop use the same functions.
 
 mod agreement;
+mod alike;
 mod check;
 mod convert;
 mod duplicates;
@@ -34,6 +35,7 @@ pub use agreement::{
     AgreementReport, AgreementRequest, Annotator, Disagreement, LabelAgreement, ObjectAgreement,
     landmarks_of, overlap,
 };
+pub use alike::AlikeRequest;
 pub use check::{CheckReport, CheckRequest, FindingCount, MAX_FINDINGS};
 pub use convert::{
     ConversionProblem, Converted, OutputRule, PixelMeaning, Target, ValueRule, unit_factor,

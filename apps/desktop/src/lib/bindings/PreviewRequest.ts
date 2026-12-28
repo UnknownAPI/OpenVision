@@ -35,4 +35,14 @@ max_side: number | null,
  * Stops the preview after this long; what cannot be interrupted is
  * finished first.
  */
-max_ms: number | null, };
+max_ms: number | null, 
+/**
+ * For `downstream`: only what these nodes need. Nothing behind them
+ * runs, whatever the changes may reach.
+ */
+up_to?: Array<NodeId>, 
+/**
+ * Say for every node output whether it is what the document gave last
+ * ([`PreviewView::difference`]).
+ */
+compare?: boolean, };

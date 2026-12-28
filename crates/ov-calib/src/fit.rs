@@ -30,7 +30,7 @@ pub(crate) fn normaliser(points: &[[f64; 2]]) -> Option<[f64; 9]> {
         / n;
     let s = std::f64::consts::SQRT_2 / spread;
     s.is_finite()
-        .then(|| [s, 0.0, -s * mean[0], 0.0, s, -s * mean[1], 0.0, 0.0, 1.0])
+        .then_some([s, 0.0, -s * mean[0], 0.0, s, -s * mean[1], 0.0, 0.0, 1.0])
 }
 
 /// Refuses points that do not span a plane: fewer than `least` different

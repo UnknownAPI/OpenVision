@@ -168,6 +168,7 @@ async function main() {
   await there('dataset-studio');
   answer(dataset);
   await click('data-open');
+  await click('data-tab-samples');
   await has('data-total', '76');
   await click('data-tab-train');
   await has('train-fits', 'Classification');

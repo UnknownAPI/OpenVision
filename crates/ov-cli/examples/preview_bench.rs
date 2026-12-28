@@ -61,14 +61,10 @@ fn main() {
             let mut inputs = case.inputs.clone();
             inputs.extend(step.inputs.clone());
             let request = PreviewRequest {
-                revision: session.revision(),
-                level: case.level,
                 node: Some(case.node.clone()),
                 changes: step.changes.clone(),
                 inputs,
-                variables: BTreeMap::new(),
-                max_side: None,
-                max_ms: None,
+                ..PreviewRequest::new(session.revision(), case.level)
             };
             let began = Instant::now();
             match session.preview(&request) {

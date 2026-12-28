@@ -138,10 +138,16 @@ enum Command {
     Preview(workbench::PreviewArgs),
     /// What is different between two workflows by what they mean, and what
     /// that may reach; or between two resource files of one format. Exit 1
-    /// if they differ in more than the canvas.
+    /// if they differ in more than the canvas. With `--results` both
+    /// workflows run with the same values, without effects, and their node
+    /// outputs are compared: exit 1 if an output of the workflow differs.
     Compare {
         before: PathBuf,
         after: PathBuf,
+        #[arg(long)]
+        results: bool,
+        #[command(flatten)]
+        values: workbench::Values,
         #[arg(long)]
         json: bool,
     },
@@ -815,8 +821,10 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
         Command::Compare {
             before,
             after,
+            results,
+            values,
             json,
-        } => workbench::compare(registry, &before, &after, json),
+        } => workbench::compare(registry, &before, &after, results.then_some(&values), json),
         Command::Reuse {
             workflow,
             values,

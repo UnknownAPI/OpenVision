@@ -147,7 +147,7 @@ impl Workbench {
         Ok(session)
     }
 
-    fn values(&self, values: &RunValues) -> RunRequest {
+    pub(crate) fn values(&self, values: &RunValues) -> RunRequest {
         RunRequest {
             inputs: values.inputs.clone(),
             variables: values.variables.clone(),

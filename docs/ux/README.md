@@ -15,6 +15,7 @@ and afterwards.
 | [concepts.md](concepts.md) | Three arrangements, compared, and a recommendation |
 | [known-problems.md](known-problems.md) | What is wrong today, with the place in the code |
 | [surfaces.md](surfaces.md) | The review of M9.25 by surface: problem, change, what is open |
+| [proposal-live-workflow.md](proposal-live-workflow.md) | A proposal, not implemented and not part of M9.25, specified as [milestone 9.4](../specifications/m9.4-live-workflow-and-dataset.md): the graph that shows what a change does, the dataset in the workflow, the Dataset Studio's tabs by task; decisions, what the backend would need, what is open |
 | [playground.md](playground.md) | The interaction playground for developers: one behaviour at a time, two variants side by side |
 | [interactions.md](interactions.md) | The interaction catalogue, made of [interactions.json](interactions.json): graph, viewer, annotation, properties, datasets, studios, debugging, experiments, tasks, commands |
 

@@ -30,10 +30,10 @@
   const result = $derived(model.outputsOf(view.nodeId).find((r) => r.port === row.id) ?? null);
   const image = $derived(result?.image ?? null);
   const plots = $derived(result?.plots ?? []);
-  /** While values are tried: what it was, where that can be said in a word and is something else. */
+  /** While values are tried, and after a change: what it was, where that can be said in a word and is something else. */
   const was = $derived.by(() => {
-    const before = model.scope === null ? model.trying.was(view.nodeId, row.id) : null;
-    if (before === null || model.trying.before) return null;
+    const before = model.scope === null ? model.change.was(view.nodeId, row.id) : null;
+    if (before === null) return null;
     const said = [before.value, row.value].map((v) => (v === null || v === undefined ? '' : formatValue(v, model.types)));
     return before.image || said[0] === said[1] || said[0]!.length > 40 ? null : said[0]!;
   });
@@ -49,7 +49,7 @@
     if (value === null || typeof value !== 'object') return String(value ?? row.valueText).length <= 28;
     return 'kind' in value && (value.kind === 'enum' || value.kind === 'quantity' || (value.kind === 'optional' && (value.value === null || typeof value.value !== 'object')));
   });
-  const reachable = $derived(path !== null && !view.stale && !model.debug.paused);
+  const reachable = $derived(path !== null && !view.stale && !model.debug.paused && model.change.runBefore === null);
   const drawn = $derived(path !== null && model.shownOverlays.includes(`${path}:${row.id}`));
   const suffix = $derived.by(() => {
     const format = result?.resource;
