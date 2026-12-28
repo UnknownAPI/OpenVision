@@ -555,7 +555,7 @@ fn mean(image: &ov_core::Image) -> Option<f64> {
             n += 1;
         }
     }
-    (n > 0).then(|| sum / n as f64)
+    (n > 0).then_some(sum / n as f64)
 }
 
 /// What is known of the samples that may be chosen, in one order.

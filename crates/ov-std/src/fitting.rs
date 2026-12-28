@@ -479,7 +479,7 @@ fn eigenvector(m: &[[f64; 3]; 3], lambda: f64) -> Option<[f64; 3]> {
         .into_iter()
         .max_by(|a, b| norm(*a).total_cmp(&norm(*b)))?;
     let n = norm(best);
-    (n > 1e-300).then(|| [best[0] / n, best[1] / n, best[2] / n])
+    (n > 1e-300).then_some([best[0] / n, best[1] / n, best[2] / n])
 }
 
 pub(crate) fn least_squares(kind: Kind, points: &[Pt]) -> Result<Model, Failure> {

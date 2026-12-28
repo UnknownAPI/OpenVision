@@ -295,7 +295,7 @@ impl Mask {
             y += length * (f64::from(s.row) + 0.5);
             n += length;
         }
-        (n > 0.0).then(|| [x / n, y / n])
+        (n > 0.0).then_some([x / n, y / n])
     }
 
     pub fn contains(&self, x: u32, y: u32) -> bool {
@@ -398,7 +398,7 @@ impl Mask {
     pub fn iou(&self, other: &Mask) -> Result<Option<f64>, MaskError> {
         let shared = self.intersection_area(other)?;
         let union = self.area() + other.area() - shared;
-        Ok((union > 0).then(|| shared as f64 / union as f64))
+        Ok((union > 0).then_some(shared as f64 / union as f64))
     }
 
     /// The set pixels as a gray8 image, `value` on 0.

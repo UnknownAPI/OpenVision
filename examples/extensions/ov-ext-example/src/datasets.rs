@@ -201,7 +201,7 @@ fn cost() -> DataContribution {
             let count = input.samples.len();
             Ok(vec![MetricResult {
                 name: "per_part".into(),
-                value: (count > 0).then(|| sum / count as f64),
+                value: (count > 0).then_some(sum / count as f64),
                 undefined: (count == 0).then(|| "there are no samples".into()),
                 count: count as u64,
                 unit: Some("EUR".into()),

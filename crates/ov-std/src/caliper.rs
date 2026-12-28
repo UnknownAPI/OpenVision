@@ -243,7 +243,7 @@ fn gaussian(values: &[Option<f64>], sigma: f64) -> Vec<Option<f64>> {
                     total += w;
                 }
             }
-            (total > 0.0).then(|| sum / total)
+            (total > 0.0).then_some(sum / total)
         })
         .collect()
 }
@@ -299,7 +299,7 @@ fn profile(
                 None => outside += 1,
             }
         }
-        raw.push((count > 0).then(|| sum / count as f64));
+        raw.push((count > 0).then_some(sum / count as f64));
     }
     if outside > 0 && border == Border::RequireInside {
         return Err(NodeError::invalid_input(format!(

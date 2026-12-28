@@ -308,7 +308,7 @@ async function main() {
   await page.click(tile(id('plate_1')));
   await page.waitFor(`${q('label-one')}?.dataset.sample === '${id('plate_1')}'`, 'the picture in front');
   await changing('a label by key', () => page.key('1', { keyCode: 49 }));
-  check((sample(id('plate_1')).annotations ?? []).some((a) => a.class === 'good' && a.state === 'accepted'), 'a key says what the picture is');
+  check((sample(id('plate_1')).annotations ?? []).some((a) => a.class === 'good' && a.source === 'human'), 'a key says what the picture is');
   const following = await front();
   check(following !== id('plate_1') && (sample(following).annotations ?? []).length === 0, 'the next without a label is in front by itself');
   await changing('taking it back', () => click('data-undo'));

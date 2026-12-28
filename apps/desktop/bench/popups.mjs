@@ -14,9 +14,14 @@ const out = process.argv[2] ?? join(here, 'pictures');
 mkdirSync(out, { recursive: true });
 const only = process.argv[3];
 const PAGES = {
-  ...Object.fromEntries(['samples', 'annotate', 'assist', 'setup', 'quality', 'evaluate', 'train'].map((tab) => [tab, [`page=annotate&tab=${tab}`]])),
+  ...Object.fromEntries(['setup', 'label', 'check', 'train', 'evaluate', 'samples', 'annotate'].map((tab) => [tab, [`page=annotate&tab=${tab}`]])),
   study: ['page=annotate&tab=evaluate', `document.querySelector('[data-testid="study-new"]').click()`],
-  ...Object.fromEntries(['classes', 'partitions', 'general', 'export', 'versions', 'import'].map((s) => [s, ['page=annotate&tab=setup', `[...document.querySelectorAll('button')].find((b) => b.innerText.trim().toLowerCase().startsWith('${s}'))?.click()`]])),
+  // The options of a tab, by the group they are folded in.
+  ...Object.fromEntries(
+    Object.entries({ setup: ['pictures', 'class', 'divide', 'dataset'], label: ['shown', 'suggest', 'many'], check: ['check'] }).flatMap(([tab, groups]) =>
+      groups.map((g) => [`${tab}-${g}`, [`page=annotate&tab=${tab}`, `document.querySelector('[data-testid="options-${g}"]')?.click()`]]),
+    ),
+  ),
   ...Object.fromEntries(['steps', 'results', 'measure', 'files'].map((s) => [`studio-${s}`, ['page=window&picture=1&studio=1', `document.querySelector('[data-testid="studio-tab-${s}"]')?.click()`]])),
   inspector: ['page=window&picture=1', `(async () => { await window.model.runWorkflow(); window.model.select(['part']); })()`],
   ...Object.fromEntries(['problems', 'results', 'timings', 'debug', 'dataset', 'resources'].map((t) => [`lower-${t}`, ['page=window&work=nested', `(async () => { await window.model.runWorkflow(); window.model.bottomTab = '${t}'; if ('${t}' === 'dataset') { window.backend.folderPath = '/images'; await window.model.datasets.create(); await window.model.datasets.importFolder(); } })()`]])),
